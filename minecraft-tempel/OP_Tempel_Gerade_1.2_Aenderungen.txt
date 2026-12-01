@@ -1,0 +1,33 @@
+OP Tempel Gerade 1.2 - Änderungsliste (Westseite)
+=================================================
+Basis: 1.1. Nur Westseite (x8-40, z23-124) verändert, sonst nichts.
+
+ - Weißer Baum: 246 Blöcke wie im Original gesetzt, 2 abweichende Blöcke deines Anfangs entfernt
+ - Blumen: 1 aus dem Original + 17 neue weiße (Tulpen, Margeriten, Porzellansternchen, Maiglöckchen)
+ - Weg R1: 126 Spalten (Beacon-Kern 3 breit + Quarzrand, runder Platz am Baum), 72 volle Blöcke,
+   54 Quarz-Slabs, Quarz unter allen Beacons, Brücke über den Fluss, 203 Auflageblöcke Struktur
+ - Wasserfall K1: Rinne nach Westen geöffnet, Becken mit 26 Wasserquellen, 74 Rahmenblöcke
+   Stein/Andesit/Moos-Bruchstein, 6 Randsteine
+ - Erdwände Westseite verkleidet: 586 sichtbare Erdblöcke -> Mix aus Stein/Andesit/Kies/
+   grober Erde/Erde/Kohleerz (wie die vorhandenen Hügelflanken)
+ - Kleiner Hohlraum im Buckel geschlossen: 3 Blöcke Struktur
+
+Details:
+ - Weißer Baum: exakt wie im Original (Datei 4) - Fichtenstamm, weiße Wolle, weiße Terrakotta,
+   weißes Glas, Zäune. Dein angefangener Stamm deckte sich fast komplett, nur 2 Blöcke wichen ab.
+ - Weg R1: vom Südrand des Westtreppen-Absatzes (z93) nach Süden, westlich am Fluss entlang,
+   kurze Brücke (Quarz-Slab-Deck direkt über dem Wasser, Fluss fließt darunter weiter)
+   zu einem runden Beacon-Platz am weißen Baum. Höhen y21-y22.5, nur halbe Stufen.
+   Den kleinen Buckel bei z96-104 trägt der Weg ab (statt drüber), Seiten mit Struktur.
+ - Wasserfall K1: Die Rinne bei x14/z117 ist nach Westen offen (x12-13, y11-19),
+   das Wasser fällt bis y10 in ein Becken (Stein-Boden, Rand Moos-Bruchstein, Farne).
+   Hinweis: Wasser wird im Spiel neu berechnet - ggf. 1 Eimer oben in die Rinne kippen.
+
+Geprüft:
+ - Begehbar ohne Springen: alle 126 Wegspalten vom Treppenabsatz erreichbar
+ - Quarz unter allen 38 neuen Beacons
+ - Keine neuen Löcher in den hohlen Hügel (1 Luftblock über dem Weg war vorher ein Hohlraum im Buckel)
+ - Becken dicht: keine Wasserquelle grenzt an Luft
+ - Sichtbare reine Erde Westseite: 539 -> 59 (Rest = gewollter Erdanteil im Mix)
+ - Entities: 10 -> 10   Tile-Entities: 6450 -> 6488 (+38 neue Beacons)
+ - Region/Position: {'x': 148, 'y': 120, 'z': 0} / {'x': -149, 'y': -121, 'z': 149}, Autor L0L2
