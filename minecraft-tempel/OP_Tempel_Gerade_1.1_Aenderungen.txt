@@ -1,0 +1,24 @@
+OP Tempel Gerade 1.1 - Änderungsliste
+======================================
+Basis: OP Tempel Gerade 1.0 (dein Stand). Nur Blöcke getauscht, sonst nichts verändert.
+
+Übernommen aus der alten 1.1 (Datei 2):
+ F   8 Fenster im Erdgeschoss (y36-43), je 2 pro Seite, Muster wie in der 1. Etage
+     (Quarztreppen, weißes Glas, Slabs). Vorher waren dort offene Bögen (Luft).
+ A1  Westtreppe, x12-39 / z78-92 / y11-32 (ohne Springen begehbar, geprüft)
+ A2  Beacon-Weg vom pinken Baum am blauen Baum vorbei zur Westtreppe, x13-34 / z52-77
+
+NICHT übernommen (bleibt wie in 1.0):
+ B   Weg zur Statue / großem Tor
+ C   Zusatz-Abzweig am rechten Weg
+ D   altes Lager in der 1. Etage
+ E   2 Türen in den Wänden der 1. Etage
+
+Zahlen:
+ 4257 Blöcke übernommen
+ Entities:       10 vorher -> 10 nachher (alle Bilderrahmen der Blumen-Wand bei x112, y0-4)
+ Tile-Entities:  6250 -> 6450 (+205 neue Beacons/Tageslichtsensoren, -5 ersetzte)
+                 Jeder Beacon/jede Kiste hat ihren Eintrag, keine verwaisten Einträge.
+ Region:         Position (148,120,0), Größe (-149,-121,149) - identisch zu 1.0
+ Autor:          L0L2
+ Löcher in den hohlen Hügel: keine neuen
