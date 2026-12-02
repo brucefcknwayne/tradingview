@@ -15,6 +15,11 @@ Beispiele:
   python sniper.py --name Kurdo --time 1796491800                  (Unix-Zeit)
   python sniper.py --name Kurdo --time 18:30:00 --create           (Account ohne Profil/Namen)
 
+  Zeitfenster (Drop-Zeit unbekannt, z.B. irgendwann zwischen 15:00 und 17:30):
+  python sniper.py --name Kurdo --from 15:00 --until 17:30
+  -> prueft jede Sekunde, ob der Name frei ist, und beantragt ihn sofort.
+     Bei Rate-Limit (429) wird automatisch kurz langsamer gemacht.
+
 Token: Umgebungsvariable MC_TOKEN, --token-file datei.txt, oder Eingabe beim Start.
 Token holen: auf minecraft.net einloggen -> Entwicklertools (F12) -> Konsole/Netzwerk ->
 Bearer-Token einer Anfrage an api.minecraftservices.com kopieren. Gilt ca. 24 h.
@@ -67,7 +72,7 @@ def api(method, path, token=None, body=None, timeout=10):
         conn.close()
 
 
-def parse_time(s, force_utc=False):
+def parse_time(s, force_utc=False, rollover=True):
     s = s.strip()
     if re.fullmatch(r"\d{9,11}(\.\d+)?", s):
         return float(s)
@@ -79,7 +84,7 @@ def parse_time(s, force_utc=False):
         now = dt.datetime.now(tz)
         t = now.replace(hour=h, minute=m, second=int(sec),
                         microsecond=int(round((sec % 1) * 1e6)))
-        if t <= now:
+        if rollover and t <= now:
             t += dt.timedelta(days=1)
         return t.timestamp()
     s2 = s.replace("Z", "+00:00")
@@ -250,11 +255,156 @@ def explain(status, create):
     }.get(status, "")
 
 
+# --------------------------------------------------------- Fenster-Modus
+class Conn:
+    """Eine offen gehaltene Verbindung (Keep-Alive), baut sich bei Fehlern neu auf."""
+
+    def __init__(self):
+        self.c = None
+
+    def req(self, method, path, headers, body=None):
+        for attempt in range(2):
+            try:
+                if self.c is None:
+                    self.c = http.client.HTTPSConnection(HOST, timeout=8, context=CTX)
+                    self.c.connect()
+                self.c.request(method, path, body=body, headers=headers)
+                r = self.c.getresponse()
+                raw = r.read()
+                if (r.getheader("Connection") or "").lower() == "close":
+                    self.c.close()
+                    self.c = None
+                return r.status, raw, r.getheader("Retry-After")
+            except Exception:  # noqa: BLE001
+                try:
+                    self.c.close()
+                except Exception:  # noqa: BLE001
+                    pass
+                self.c = None
+                if attempt == 1:
+                    raise
+        return None, b"", None
+
+
+def window_mode(token, name, create, t_from, t_until, interval, burst, direct):
+    hdr = {"Authorization": f"Bearer {token}", "Accept": "application/json",
+           "User-Agent": "name-sniper/1.0"}
+    if create:
+        claim = ("POST", "/minecraft/profile", json.dumps({"profileName": name}))
+        claim_hdr = dict(hdr, **{"Content-Type": "application/json"})
+    else:
+        claim = ("PUT", f"/minecraft/profile/name/{name}", None)
+        claim_hdr = hdr
+    check_path = f"/minecraft/profile/name/{name}/available"
+
+    # bis zum Fensterstart warten
+    while time.time() < t_from - 5:
+        rest = t_from - time.time()
+        log(f"Fenster startet in {int(rest // 3600)}h {int(rest % 3600 // 60)}m {int(rest % 60)}s ...")
+        time.sleep(min(max(rest - 5, 0.5), 300 if rest > 600 else 30))
+
+    poll = Conn()
+    shots = [Conn() for _ in range(burst)]
+    for c in shots + [poll]:          # vorwaermen
+        c.c = http.client.HTTPSConnection(HOST, timeout=8, context=CTX)
+        c.c.connect()
+    while time.time() < t_from:
+        time.sleep(0.05)
+
+    log(f"Fenster offen. {'Direkt-Versuche' if direct else 'Pruefe Verfuegbarkeit'} alle {interval:.2f} s "
+        f"bis {dt.datetime.fromtimestamp(t_until).strftime('%H:%M:%S')}.")
+
+    def fire():
+        """Mehrere Claim-Anfragen gleichzeitig ueber vorgewaermte Verbindungen."""
+        out = []
+
+        def one(c):
+            try:
+                st, raw, _ = c.req(claim[0], claim[1], claim_hdr, claim[2])
+                out.append((st, raw[:150].decode(errors="replace")))
+            except Exception as e:  # noqa: BLE001
+                out.append((None, str(e)))
+        ths = [threading.Thread(target=one, args=(c,)) for c in shots]
+        for t in ths:
+            t.start()
+        for t in ths:
+            t.join()
+        return out
+
+    cur = interval
+    n_checks, last_status, last_info = 0, None, time.time()
+    while time.time() < t_until:
+        t0 = time.time()
+        try:
+            if direct:
+                results = fire()
+                st_list = [r[0] for r in results]
+                n_checks += 1
+                if 200 in st_list:
+                    log(f"*** GESCHAFFT: '{name}' gehoert jetzt dir! *** ({results})")
+                    return True
+                if 401 in st_list:
+                    log("Token abgelaufen (401). Neuen Token holen und neu starten.")
+                    return False
+                status = "429" if 429 in st_list else ",".join(str(x) for x in st_list)
+                retry = None
+            else:
+                st, raw, retry = poll.req("GET", check_path, hdr)
+                n_checks += 1
+                if st == 200:
+                    status = json.loads(raw or b"{}").get("status", "?")
+                elif st == 401:
+                    log("Token abgelaufen (401). Neuen Token holen und neu starten.")
+                    return False
+                else:
+                    status = str(st)
+                if status == "AVAILABLE":
+                    log(f"'{name}' ist FREI -> schnappen!")
+                    results = fire()
+                    for r in results:
+                        log(f"  Claim: HTTP {r[0]} {explain(r[0], create)} | {r[1]}")
+                    if any(r[0] == 200 for r in results):
+                        log(f"*** GESCHAFFT: '{name}' gehoert jetzt dir! ***")
+                        return True
+                    if any(r[0] == 401 for r in results):
+                        log("Token abgelaufen (401).")
+                        return False
+        except Exception as e:  # noqa: BLE001
+            status, retry = f"Fehler: {e}", None
+
+        # Rate-Limit: langsamer werden, danach wieder schneller
+        if status == "429":
+            wait = float(retry) if retry and retry.isdigit() else cur * 2
+            cur = min(max(cur * 2, wait), 30)
+            log(f"Rate-Limit (429) -> warte, neues Intervall {cur:.1f} s")
+            time.sleep(wait if retry else 0)
+        else:
+            cur = max(interval, cur * 0.9)
+
+        if status != last_status or time.time() - last_info > 30:
+            log(f"Status: {status}  | Versuche bisher: {n_checks}  | Intervall {cur:.2f} s")
+            last_status, last_info = status, time.time()
+
+        time.sleep(max(0, cur - (time.time() - t0)))
+
+    log(f"Fenster vorbei, Name nicht bekommen ({n_checks} Versuche).")
+    return False
+
+
 def main():
     ap = argparse.ArgumentParser(description="Minecraft Name Sniper (eigener Account)")
     ap.add_argument("--name", required=True, help="Wunschname (3-16 Zeichen, A-Z 0-9 _)")
-    ap.add_argument("--time", required=True,
+    ap.add_argument("--time",
                     help='Drop-Zeit: "YYYY-MM-DD HH:MM:SS[.mmm]", "HH:MM:SS", ISO mit Z/+01:00 oder Unix-Zeit')
+    ap.add_argument("--from", dest="t_from",
+                    help="Fenster-Modus: Start, z.B. 15:00 (ohne Angabe = sofort)")
+    ap.add_argument("--until", help="Fenster-Modus: Ende, z.B. 17:30")
+    ap.add_argument("--interval", type=float, default=1.0,
+                    help="Fenster-Modus: Sekunden zwischen Versuchen (Standard 1.0, min 0.3)")
+    ap.add_argument("--burst", type=int, default=2,
+                    help="Fenster-Modus: gleichzeitige Claim-Anfragen wenn frei (Standard 2, max 4)")
+    ap.add_argument("--direct", action="store_true",
+                    help="Fenster-Modus: statt Pruefen direkt jedes Mal den Namen beantragen")
     ap.add_argument("--utc", action="store_true", help="Zeit ohne Zeitzone als UTC statt Ortszeit lesen")
     ap.add_argument("--requests", type=int, default=3, help="Anzahl Anfragen (Standard 3, max 6)")
     ap.add_argument("--spacing", type=float, default=30, help="Abstand zwischen Anfragen in ms (Standard 30)")
@@ -268,6 +418,27 @@ def main():
     name = args.name.strip()
     if not NAME_RE.match(name):
         sys.exit("Ungueltiger Name: nur 3-16 Zeichen, Buchstaben, Ziffern und _.")
+    if args.until:
+        t_until = parse_time(args.until, args.utc, rollover=False)
+        t_from = parse_time(args.t_from, args.utc, rollover=False) if args.t_from else time.time()
+        if t_until <= t_from:
+            t_until += 86400
+        if t_until <= time.time():
+            t_from += 86400
+            t_until += 86400
+        fmt = lambda t: dt.datetime.fromtimestamp(t).strftime("%Y-%m-%d %H:%M:%S")
+        token = load_token(args)
+        log(f"Ziel: '{name}'  Fenster: {fmt(max(t_from, time.time()))} bis {fmt(t_until)} (Ortszeit)")
+        create = precheck(token, name, args.create)
+        if args.dry_run:
+            log("Dry-Run - es wird nichts gesendet.")
+            return
+        window_mode(token, name, create, t_from, t_until, max(args.interval, 0.3),
+                    max(1, min(args.burst, 4)), args.direct)
+        return
+    if not args.time:
+        sys.exit("Entweder --time (genaue Drop-Zeit) oder --from/--until (Zeitfenster) angeben.")
+
     n = max(1, min(args.requests, 6))
     drop = parse_time(args.time, args.utc)
     if drop - time.time() < 20:
