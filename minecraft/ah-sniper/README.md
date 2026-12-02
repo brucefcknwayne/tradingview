@@ -1,4 +1,4 @@
-# AH-Sniper 2.0 (Fabric, Minecraft 26.3 / LabyMod)
+# AH-Sniper 2.1 (Fabric, Minecraft 26.3 / LabyMod)
 
 Clientseitige Mod für das GrieferGames-Auktionshaus. **Kauft nie automatisch.**
 
@@ -7,9 +7,12 @@ Clientseitige Mod für das GrieferGames-Auktionshaus. **Kauft nie automatisch.**
 - **Preise:** liest auf Befehl die **Auktionshistorie** (echte Verkaufspreise) und alle AH-Seiten (aktuelle Angebote).
   Unter jedem Item-Tooltip (Inventar, Truhen, AH) stehen dann **AH-Richtwert** und **Ø verkauft**.
 - **Menü:** `/sniper` öffnet ein Menü mit den Tabs Watchlist, Treffer, Preise und Einstellungen.
+- **Scan-Takt:** alle 15 s ein Schnell-Scan der ersten Seiten (`seiten`, Standard 5), alle 10 min ein **Voll-Scan aller Seiten**
+  (`vollscan`). „Alle Seiten scannen“ im Menü liest sofort alles. Tempo: ohne Extra-Pause, die nächste Seite wird geklickt,
+  sobald die vorige da ist (etwa 0,2–0,4 s pro Seite, je nach Ping). `tempo` fügt bei Bedarf eine Pause hinzu.
 
 ## Installation
-`dist/ahsniper-2.0.0-26.3.jar` in den Mods-Ordner legen. Daten liegen in `.minecraft/ahsniper/`
+`dist/ahsniper-2.1.0-26.3.jar` in den Mods-Ordner legen. Daten liegen in `.minecraft/ahsniper/`
 (`config.txt`, `watchlist.txt`, `markt.txt`, `log.txt`, `dump-*.txt`).
 
 ## Bedienung

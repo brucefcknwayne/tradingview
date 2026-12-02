@@ -32,7 +32,8 @@ public final class Scanner {
     enum State { IDLE, WAIT_OPEN, WAIT_PAGE, SETTLE, WAIT_CLICK }
     enum Phase { AH, HISTORY }
 
-    private static final int SETTLE_TICKS = 6;
+    /** Ruhe nach dem letzten Slot-Paket, bevor eine Seite gelesen wird (2 Ticks = 0,1 s). */
+    private static final int SETTLE_TICKS = 2;
     private static final int OPEN_TIMEOUT = 100;   // 5 s
     private static final int PAGE_TIMEOUT = 60;    // 3 s
     /** Automatischer Scan erst, wenn der Spieler so lange nichts mit Items gemacht hat. */
@@ -43,7 +44,9 @@ public final class Scanner {
     private static Phase phase;
     private static Job requested;
     private static boolean manual;
-    private static long nextScanAt = 0;
+    /** Sniper-Scan über ALLE Seiten (Voll-Scan). */
+    private static boolean full;
+    private static long nextScanAt = 0, nextFullAt = 0;
     private static volatile long lastActionAt = 0;
 
     private static int containerId = -1;
@@ -68,11 +71,14 @@ public final class Scanner {
     }
     public static final Deque<Hit> hits = new ArrayDeque<>();
     /** Letzter abgeschlossener Scan (für die Statuszeile im Menü). */
-    public static long lastScanAt;
+    public static long lastScanAt, lastDurationMs;
+    private static long startMs;
     public static String lastScanInfo = "noch kein Scan";
 
     public static long nextScanAt() { return nextScanAt; }
     public static int progress() { return totalPages; }
+    public static boolean isFull() { return full && state != State.IDLE; }
+    public static long nextFullAt() { return nextFullAt; }
     public static boolean inHistory() { return phase == Phase.HISTORY && state != State.IDLE; }
     public static Job currentJob() { return state == State.IDLE ? null : job; }
     public static boolean waitingForIdle() {
@@ -145,12 +151,16 @@ public final class Scanner {
 
     private static void start(Minecraft mc, Job j) {
         manual = requested != null;
+        long nowMs = System.currentTimeMillis();
+        full = j == Job.SNIPE && (manual || (Config.fullScanMinutes > 0 && nowMs >= nextFullAt));
+        if (full) nextFullAt = nowMs + Math.max(1, Config.fullScanMinutes) * 60_000L;
         requested = null;
         job = j;
         phase = Phase.AH;
         nextScanAt = System.currentTimeMillis() + Math.max(Config.MIN_INTERVAL, Config.interval) * 1000L;
         state = State.WAIT_OPEN;
         startTick = AhSniper.ticks;
+        startMs = System.currentTimeMillis();
         containerId = -1;
         page = 0; totalPages = 0; historyEntries = 0; newSales = 0;
         lastSig = null;
@@ -158,7 +168,7 @@ public final class Scanner {
         found.clear();
         updates = 0;
         if (manual) AhSniper.msg(switch (j) {
-            case SNIPE -> "§7Scanne Auktionshaus …";
+            case SNIPE -> "§7Scanne alle AH-Seiten …";
             case MARKET -> "§7Lese alle AH-Seiten für den Richtwert … §8(nichts anklicken, bis es fertig ist)";
             case HISTORY -> "§7Lese die Auktionshistorie … §8(nichts anklicken, bis es fertig ist)";
         });
@@ -272,7 +282,7 @@ public final class Scanner {
                 scheduleClick(h);
                 return;
             }
-            int cap = job == Job.SNIPE ? Config.maxPages : Config.marketPages;
+            int cap = job == Job.SNIPE && !full ? Config.maxPages : Config.marketPages;
             if (page >= cap) { finish(); return; }
         } else {
             for (Slot s : top) {
@@ -291,7 +301,7 @@ public final class Scanner {
 
     private static void scheduleClick(int slot) {
         pendingSlot = slot;
-        clickAt = AhSniper.ticks + (job == Job.SNIPE ? 0 : (int) Math.round(Config.pageDelay * 20));
+        clickAt = AhSniper.ticks + (job == Job.SNIPE && !full ? 0 : (int) Math.round(Config.pageDelay * 20));
         state = State.WAIT_CLICK;
     }
 
@@ -334,6 +344,7 @@ public final class Scanner {
     // ------------------------------------------------------------------ Ende
 
     private static void finish() {
+        lastDurationMs = System.currentTimeMillis() - startMs;
         closeContainer();
         List<Listing> items = new ArrayList<>(found);
         boolean wasManual = manual;
@@ -415,7 +426,7 @@ public final class Scanner {
         if (fresh > 0) AhSniper.ding();
         AhSniper.log("Scan fertig: " + pages + " Seite(n), " + items.size() + " Angebote, " + hitCount + " Treffer");
         lastScanAt = now;
-        lastScanInfo = pages + " Seite(n), " + items.size() + " Angebote, " + hitCount + " Treffer";
+        lastScanInfo = pages + " Seite(n) in " + String.format(java.util.Locale.GERMANY, "%.1f", lastDurationMs / 1000.0) + " s, " + hitCount + " Treffer";
         if (wasManual) AhSniper.msg("§7Scan fertig: §f" + pages + "§7 Seite(n), §f" + items.size() + "§7 Angebote mit SKP, §f" + hitCount + "§7 Treffer.");
     }
 }

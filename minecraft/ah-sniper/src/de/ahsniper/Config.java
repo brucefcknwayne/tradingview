@@ -46,10 +46,12 @@ public final class Config {
     /** Verkaufspreis in der Historie, Gruppe 1 = Zahl (Fallback: skp-Muster). */
     public static String sold = "(?i)(?:verkauft\\w*(?:\\s*(?:f(?:ü|ue)r|zu|um))?|bezahlt|endpreis|kaufpreis)\\D{0,30}?(\\d[\\d.,]*(?:\\s*(?:mrd|mio|tsd|k|m)(?![a-z]))?)";
     /** Max. Seiten für /sniper historie bzw. /sniper markt. */
-    public static int historyPages = 50;
-    public static int marketPages = 100;
-    /** Pause zwischen zwei Seiten bei /sniper historie und /sniper markt (Sekunden). */
-    public static double pageDelay = 1.0;
+    public static int historyPages = 500;
+    public static int marketPages = 500;
+    /** Zusätzliche Pause zwischen zwei Seiten bei Voll-Scan, Historie und Markt (Sekunden, 0 = so schnell wie der Server antwortet). */
+    public static double pageDelay = 0.0;
+    /** Sniper liest alle X Minuten ALLE Seiten (0 = nie), sonst nur die ersten "seiten". */
+    public static int fullScanMinutes = 10;
 
     private static Pattern titleP, skpP, nextNameP, historyTitleP, historyNameP, soldP;
 
@@ -64,7 +66,11 @@ public final class Config {
 
     private static Path file() { return AhSniper.dir.resolve("config.txt"); }
 
+    /** Version der Standardwerte – ältere Config-Dateien bekommen einmalig die neuen Standards. */
+    private static final int VERSION = 3;
+
     public static void load() {
+        int fileVersion = 0;
         try {
             Path f = file();
             if (Files.exists(f)) {
@@ -72,11 +78,16 @@ public final class Config {
                     if (line.isBlank() || line.startsWith("#")) continue;
                     int eq = line.indexOf('=');
                     if (eq <= 0) continue;
+                    if (line.substring(0, eq).trim().equals("configversion")) {
+                        try { fileVersion = Integer.parseInt(line.substring(eq + 1).trim()); } catch (NumberFormatException ignored) { }
+                        continue;
+                    }
                     String err = set(line.substring(0, eq).trim(), line.substring(eq + 1).trim(), false);
                     if (err != null) AhSniper.log("config.txt: " + err);
                 }
             }
         } catch (Exception e) { AhSniper.log("Config laden fehlgeschlagen", e); }
+        if (fileVersion < 3) { pageDelay = 0.0; historyPages = 500; marketPages = 500; fullScanMinutes = 10; }
         compile();
         save();
     }
@@ -110,7 +121,8 @@ public final class Config {
                 }
                 case "historieseiten" -> historyPages = Math.max(1, Math.min(500, Integer.parseInt(value)));
                 case "marktseiten" -> marketPages = Math.max(1, Math.min(500, Integer.parseInt(value)));
-                case "tempo" -> pageDelay = Math.max(0.5, Math.min(10, Double.parseDouble(value.replace(',', '.'))));
+                case "tempo" -> pageDelay = Math.max(0, Math.min(10, Math.round(Double.parseDouble(value.replace(',', '.')) * 10) / 10.0));
+                case "vollscan" -> fullScanMinutes = Math.max(0, Math.min(240, Integer.parseInt(value)));
                 default -> { return "Unbekannte Einstellung: " + key; }
             }
         } catch (Exception e) {
@@ -155,6 +167,7 @@ public final class Config {
         m.put("historieseiten", String.valueOf(historyPages));
         m.put("marktseiten", String.valueOf(marketPages));
         m.put("tempo", String.valueOf(pageDelay));
+        m.put("vollscan", String.valueOf(fullScanMinutes));
         return m;
     }
 
@@ -176,8 +189,10 @@ public final class Config {
             sb.append("# historietitel / historiename / historieslot = Erkennung der Auktionshistorie und ihres Buttons\n");
             sb.append("# verkauft   = Regex für den Verkaufspreis in der Historie, Gruppe 1 = Zahl\n");
             sb.append("# historieseiten / marktseiten = max. Seiten für /sniper historie bzw. /sniper markt\n");
-            sb.append("# tempo      = Sekunden Pause zwischen zwei Seiten bei historie/markt\n");
+            sb.append("# tempo      = extra Pause (s) zwischen zwei Seiten bei Voll-Scan/Historie/Markt, 0 = so schnell wie möglich\n");
+            sb.append("# vollscan   = alle X Minuten ALLE AH-Seiten scannen (0 = nie)\n");
             for (var e : values().entrySet()) sb.append(e.getKey()).append('=').append(e.getValue()).append('\n');
+            sb.append("configversion=").append(VERSION).append('\n');
             Files.writeString(file(), sb, StandardCharsets.UTF_8);
         } catch (Exception e) { AhSniper.log("Config speichern fehlgeschlagen", e); }
     }
