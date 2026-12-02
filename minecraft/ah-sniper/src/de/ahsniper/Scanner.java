@@ -30,7 +30,7 @@ public final class Scanner {
 
     public enum Job { SNIPE, MARKET, HISTORY, GOTO }
     enum State { IDLE, WAIT_OPEN, WAIT_PAGE, SETTLE, WAIT_CLICK }
-    enum Phase { AH, HISTORY }
+    enum Phase { AH, HISTORY, DETAIL }
 
     /** Ruhe nach dem letzten Slot-Paket, bevor eine Seite gelesen wird (2 Ticks = 0,1 s). */
     private static final int SETTLE_TICKS = 3;
@@ -70,7 +70,7 @@ public final class Scanner {
     public static int ahVersion;
     /** GOTO: gesuchtes Angebot + vermutete Seite. */
     private static String gotoIdentity;
-    private static int gotoPage;
+    private static int gotoPage, gotoSlot = -1;
     private static net.minecraft.network.chat.Component lastTitle = net.minecraft.network.chat.Component.literal("Auktionshaus");
     public static String gotoStatus = "";
     private static String lastTitleWarn;
@@ -125,21 +125,23 @@ public final class Scanner {
         gotoIdentity = l.identity();
         gotoPage = l.page;
         gotoStatus = "Suche … (vermutlich Seite " + l.page + ")";
+        gotoSlot = -1;
         requested = Job.GOTO;
     }
 
     /** Ziel gefunden: Scan beenden OHNE zu schließen und das AH-Fenster sichtbar machen. */
     private static void reveal(Minecraft mc, LocalPlayer p, int slot) {
         int id = containerId;
-        AhSniper.log("GOTO: gefunden auf Seite " + page + ", Slot " + slot);
         gotoStatus = "";
-        Highlight.set(id, slot, gotoIdentity);
+        if (slot >= 0) Highlight.set(id, slot, gotoIdentity);
         reset();                                   // Zustand IDLE, Container bleibt offen
         AbstractContainerMenu menu = p.containerMenu;
         if (menu instanceof net.minecraft.world.inventory.ChestMenu cm && menu.containerId == id) {
             mc.gui.setScreen(new net.minecraft.client.gui.screens.inventory.ContainerScreen(cm, p.getInventory(), lastTitle));
-            AhSniper.msg("§aGefunden auf Seite " + page + " §7– golden markiert. Kaufen wie gewohnt per Klick.");
+            AhSniper.msg(slot >= 0 ? "§aGefunden auf Seite " + page + " §7– golden markiert. Kaufen wie gewohnt per Klick."
+                    : "§aAuktion geöffnet §7– kaufen/bieten wie gewohnt per Klick.");
         } else {
+            AhSniper.msg("§eDieses Fenster kann ich nicht anzeigen – öffne das AH bitte selbst (Seite " + page + ").");
             p.connection.send(new ServerboundContainerClosePacket(id));
             if (p.containerMenu.containerId == id) p.containerMenu = p.inventoryMenu;
         }
@@ -183,7 +185,10 @@ public final class Scanner {
                     clickTick = t;
                     updatesAtClick = updates;
                 }
-                else if (t - clickTick > PAGE_TIMEOUT) finish("keine neue Seite (Timeout)");
+                else if (t - clickTick > PAGE_TIMEOUT) {
+                    if (phase == Phase.DETAIL) reveal(mc, p, gotoSlot);    // Detail ging nicht auf -> AH-Seite markiert zeigen
+                    else finish("keine neue Seite (Timeout)");
+                }
             }
             case SETTLE -> {
                 if (p.containerMenu.containerId != containerId) { finish("Server hat das Menü geschlossen"); return; }
@@ -253,7 +258,7 @@ public final class Scanner {
             }
             return false;
         }
-        boolean ourHistoryClick = job == Job.HISTORY && phase == Phase.HISTORY;
+        boolean ourHistoryClick = (job == Job.HISTORY && phase == Phase.HISTORY) || (job == Job.GOTO && phase == Phase.DETAIL);
         if (ourHistoryClick && !Config.isHistoryTitle(title)) AhSniper.log("Historie-Fenster heißt: '" + title + "'");
         if (!ourHistoryClick && !Config.isAhTitle(title) && !Config.isHistoryTitle(title)) {
             p.connection.send(new ServerboundContainerClosePacket(pkt.getContainerId()));
@@ -313,6 +318,7 @@ public final class Scanner {
             updatesAtClick = updates;
             return;
         }
+        if (phase == Phase.DETAIL) { reveal(mc, p, -1); return; }      // Auktions-Detailseite ist da
         if (seenSigs.contains(sg)) { finish("Seite wiederholt sich (Ende)"); return; }
         // Button für den nächsten Schritt evtl. noch nicht geladen -> kurz warten statt aufzuhören
         boolean needHistoryBtn = phase == Phase.AH && job == Job.HISTORY;
@@ -336,7 +342,14 @@ public final class Scanner {
                 Listing l = new Listing(page, s.index, st);
                 if (l.isAuction()) allThisScan.add(l);
                 if (l.price != null) { found.add(l); Market.observeOffer(l); priced++; }
-                if (job == Job.GOTO && l.identity().equals(gotoIdentity)) { reveal(mc, p, s.index); return; }
+                if (job == Job.GOTO && l.identity().equals(gotoIdentity)) {
+                    // Gefunden: Auktion anklicken ("Klicke, um die Auktion zu öffnen") – kaufen tut der Spieler selbst
+                    AhSniper.log("GOTO: gefunden auf Seite " + page + ", Slot " + s.index + " – öffne Auktion");
+                    gotoSlot = s.index;
+                    phase = Phase.DETAIL;
+                    scheduleClick(s.index);
+                    return;
+                }
             }
             AhSniper.log("Scan (" + job + ") Seite " + page + ": " + priced + " Angebote mit SKP");
 
