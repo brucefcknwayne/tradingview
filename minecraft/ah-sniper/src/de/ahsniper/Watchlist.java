@@ -21,6 +21,10 @@ public final class Watchlist {
         public double maxPrice;
         /** Muss "Signiert von <signer>" haben (Datum/Code egal). null = Signierung egal. */
         public String signer;
+        /** Item-ID fürs Icon im Menü (bei Name-Einträgen vom Shift+Klick übernommen), null = unbekannt. */
+        public String icon;
+        /** Im Menü pausierbar. */
+        public boolean enabled = true;
 
         public Entry(boolean byId, String value, double maxPrice) { this(byId, value, maxPrice, null); }
 
@@ -29,7 +33,10 @@ public final class Watchlist {
             this.value = byId ? normId(value) : value.trim();
             this.maxPrice = maxPrice;
             this.signer = signer == null || signer.isBlank() ? null : signer.trim();
+            if (byId) this.icon = this.value;
         }
+
+        public Entry icon(String id) { if (id != null && !id.isBlank()) this.icon = id.trim(); return this; }
 
         public boolean matchesItem(Listing l) {
             boolean item = byId ? l.id.equalsIgnoreCase(value)
@@ -59,7 +66,7 @@ public final class Watchlist {
     /** Fügt hinzu oder aktualisiert den Preis eines vorhandenen Eintrags. @return true = neu, false = aktualisiert */
     public static boolean add(Entry e) {
         for (Entry o : entries) {
-            if (o.sameTarget(e)) { o.maxPrice = e.maxPrice; save(); return false; }
+            if (o.sameTarget(e)) { o.maxPrice = e.maxPrice; o.enabled = true; if (e.icon != null) o.icon = e.icon; save(); return false; }
         }
         entries.add(e);
         save();
@@ -76,7 +83,7 @@ public final class Watchlist {
     /** Erster passender Eintrag, bei dem der Preis stimmt (SKP <= Ziel), sonst null. */
     public static Entry hit(Listing l) {
         if (l.price == null) return null;
-        for (Entry e : entries) if (e.matchesItem(l) && l.price <= e.maxPrice) return e;
+        for (Entry e : entries) if (e.enabled && e.matchesItem(l) && l.price <= e.maxPrice) return e;
         return null;
     }
 
@@ -84,13 +91,17 @@ public final class Watchlist {
     public static boolean priceOkWrongSigner(Listing l) {
         if (l.price == null) return false;
         for (Entry e : entries) {
-            if (e.signer == null || l.price > e.maxPrice) continue;
+            if (!e.enabled || e.signer == null || l.price > e.maxPrice) continue;
             boolean item = e.byId ? l.id.equalsIgnoreCase(e.value)
                     : l.name.toLowerCase(Locale.ROOT).contains(e.value.toLowerCase(Locale.ROOT));
             if (item && !e.signer.equals(l.signer)) return true;
         }
         return false;
     }
+
+    public static void toggle(Entry e) { e.enabled = !e.enabled; save(); }
+
+    public static void remove(Entry e) { entries.remove(e); save(); }
 
     private static Path file() { return AhSniper.dir.resolve("watchlist.txt"); }
 
@@ -101,12 +112,15 @@ public final class Watchlist {
             if (!Files.exists(f)) { save(); return; }
             for (String line : Files.readAllLines(f, StandardCharsets.UTF_8)) {
                 if (line.isBlank() || line.startsWith("#")) continue;
-                String[] p = line.split("\\|", 4);
+                String[] p = line.split("\\|", -1);
                 if (p.length < 3) continue;
                 try {
                     Double price = Price.parseNumber(p[0]);
                     if (price == null) continue;
-                    entries.add(new Entry(p[1].trim().equalsIgnoreCase("id"), p[2], price, p.length > 3 ? p[3] : null));
+                    Entry e = new Entry(p[1].trim().equalsIgnoreCase("id"), p[2], price, p.length > 3 ? p[3] : null);
+                    if (p.length > 4) e.icon(p[4]);
+                    if (p.length > 5 && p[5].trim().equalsIgnoreCase("aus")) e.enabled = false;
+                    entries.add(e);
                 } catch (Exception ex) { AhSniper.log("watchlist.txt: Zeile ignoriert: " + line); }
             }
         } catch (Exception e) { AhSniper.log("Watchlist laden fehlgeschlagen", e); }
@@ -119,11 +133,14 @@ public final class Watchlist {
             sb.append("#   zielpreis|id|minecraft:gold_ingot      (genau diese Item-ID)\n");
             sb.append("#   zielpreis|name|Goldbarren              (Anzeigename enthält den Text, Groß/klein egal)\n");
             sb.append("#   zielpreis|name|Blumen-Suffix|AbgegriefftHD   (zusätzlich: muss von diesem Spieler signiert sein)\n");
+            sb.append("#   optional danach: |signierer|icon-id|an/aus\n");
             sb.append("# Treffer = Item passt UND Sofortkaufpreis <= zielpreis\n");
             for (Entry e : entries) {
                 sb.append(e.maxPrice == Math.rint(e.maxPrice) ? String.valueOf((long) e.maxPrice) : String.valueOf(e.maxPrice))
                   .append('|').append(e.byId ? "id" : "name").append('|').append(e.value)
-                  .append(e.signer != null ? "|" + e.signer : "").append('\n');
+                  .append('|').append(e.signer != null ? e.signer : "")
+                  .append('|').append(e.icon != null ? e.icon : "")
+                  .append('|').append(e.enabled ? "an" : "aus").append('\n');
             }
             Files.writeString(file(), sb, StandardCharsets.UTF_8);
         } catch (Exception e) { AhSniper.log("Watchlist speichern fehlgeschlagen", e); }

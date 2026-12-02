@@ -25,6 +25,8 @@ public class AhSniper implements ClientModInitializer {
     public static Path dir;
     /** Läuft mit jedem Client-Tick hoch (20 pro Sekunde). */
     public static int ticks;
+    /** Screen, der geöffnet wird, sobald der Chat zu ist (Befehle laufen noch im offenen Chat). */
+    public static net.minecraft.client.gui.screens.Screen openLater;
 
     @Override
     public void onInitializeClient() {
@@ -32,6 +34,7 @@ public class AhSniper implements ClientModInitializer {
         try { Files.createDirectories(dir); } catch (Exception ignored) { }
         Config.load();
         Watchlist.load();
+        Market.load();
         Hooks.check();
         log("AH-Sniper gestartet, " + Watchlist.entries.size() + " Watchlist-Einträge, Scan " + (Config.active ? "AN" : "AUS"));
     }
@@ -43,6 +46,12 @@ public class AhSniper implements ClientModInitializer {
             if (Minecraft.getInstance().player != null && ticks % 20 == 0) Hooks.warnOnce();
             Scanner.tick();
             Dump.tick();
+            Market.tick();
+            if (openLater != null && Minecraft.getInstance().gui.screen() == null) {
+                var s = openLater;
+                openLater = null;
+                Minecraft.getInstance().gui.setScreen(s);
+            }
         } catch (Throwable t) {
             log("Fehler im Tick", t);
             Scanner.abort("interner Fehler: " + t);

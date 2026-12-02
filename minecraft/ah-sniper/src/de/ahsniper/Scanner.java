@@ -2,58 +2,97 @@ package de.ahsniper;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.network.protocol.game.ClientboundOpenScreenPacket;
-import net.minecraft.network.protocol.game.ServerboundContainerClosePacket;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.*;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
+import java.util.*;
 
 /**
  * Silent Scan: schickt den AH-Befehl, unterdrückt das Öffnen des Fensters (kein Screen),
  * setzt aber das Container-Menü, damit SetContent/SetSlot die Slots füllen. Dann Seiten lesen,
- * "Nächste Seite" klicken, am Ende sauber schließen und gegen die Watchlist prüfen.
+ * "Nächste Seite" klicken, am Ende sauber schließen.
+ *
+ * Jobs:
+ *  SNIPE   – automatisch alle X Sekunden, erste Seiten, gegen die Watchlist prüfen
+ *  MARKET  – nur auf Befehl (/sniper markt): alle AH-Seiten für den Richtwert
+ *  HISTORY – nur auf Befehl (/sniper historie): Historie-Button klicken, alle Historie-Seiten lesen
+ *
+ * Schutz gegen "InvProtection – Du hast noch ein Menü geöffnet": Sobald der Spieler etwas mit Items
+ * macht (Hotbar scrollen, benutzen, abbauen …), wird das unsichtbare AH VOR diesem Paket geschlossen.
  */
 public final class Scanner {
     private Scanner() { }
 
-    enum State { IDLE, WAIT_OPEN, WAIT_PAGE, SETTLE }
+    public enum Job { SNIPE, MARKET, HISTORY }
+    enum State { IDLE, WAIT_OPEN, WAIT_PAGE, SETTLE, WAIT_CLICK }
+    enum Phase { AH, HISTORY }
 
-    /** Ticks Ruhe nach dem letzten Slot-Paket, bevor eine Seite gelesen wird. */
     private static final int SETTLE_TICKS = 6;
     private static final int OPEN_TIMEOUT = 100;   // 5 s
     private static final int PAGE_TIMEOUT = 60;    // 3 s
+    /** Automatischer Scan erst, wenn der Spieler so lange nichts mit Items gemacht hat. */
+    private static final long IDLE_BEFORE_SCAN = 4000;
 
     static State state = State.IDLE;
-    private static long nextScanAt = 0;
+    private static Job job;
+    private static Phase phase;
+    private static Job requested;
     private static boolean manual;
-    private static boolean manualRequested;
+    private static long nextScanAt = 0;
+    private static volatile long lastActionAt = 0;
 
     private static int containerId = -1;
-    private static int startTick, clickTick, lastUpdateTick;
+    private static int startTick, clickTick, lastUpdateTick, clickAt, pendingSlot;
     private static int updates, updatesAtClick;
-    private static int page;
+    private static int page, totalPages, historyEntries, newSales;
     private static String lastSig;
     private static final Set<String> seenSigs = new HashSet<>();
     private static final List<Listing> found = new ArrayList<>();
     private static String lastTitleWarn;
-    /** Nach einem Abbruch während WAIT_OPEN: das verspätete AH-Fenster noch still schließen. */
     private static int swallowOpenUntil = -1;
 
-    /** Angebot-Schlüssel -> Zeitpunkt der letzten Meldung. */
     private static final Map<String, Long> notified = new HashMap<>();
+
+    /** Letzte Treffer fürs Menü (neueste zuerst). */
+    public static final class Hit {
+        public final long time; public final String name, id, signer; public final int count, page; public final double price, target;
+        Hit(Listing l, Watchlist.Entry e) {
+            time = System.currentTimeMillis(); name = l.name; id = l.id; signer = l.signer; count = l.count; page = l.page;
+            price = l.price; target = e.maxPrice;
+        }
+    }
+    public static final Deque<Hit> hits = new ArrayDeque<>();
+    /** Letzter abgeschlossener Scan (für die Statuszeile im Menü). */
+    public static long lastScanAt;
+    public static String lastScanInfo = "noch kein Scan";
+
+    public static long nextScanAt() { return nextScanAt; }
+    public static int progress() { return totalPages; }
+    public static boolean inHistory() { return phase == Phase.HISTORY && state != State.IDLE; }
+    public static Job currentJob() { return state == State.IDLE ? null : job; }
+    public static boolean waitingForIdle() {
+        return Config.active && state == State.IDLE && System.currentTimeMillis() - lastActionAt <= IDLE_BEFORE_SCAN;
+    }
+
+    /** Pakete, die zeigen, dass der Spieler gerade selbst mit Items/Welt interagiert. */
+    private static final Set<Class<?>> PLAYER_ACTIONS = Set.of(
+            ServerboundSetCarriedItemPacket.class, ServerboundUseItemPacket.class, ServerboundUseItemOnPacket.class,
+            ServerboundPlayerActionPacket.class, ServerboundAttackPacket.class, ServerboundInteractPacket.class,
+            ServerboundPunchPacket.class, ServerboundPickItemFromBlockPacket.class, ServerboundPickItemFromEntityPacket.class,
+            ServerboundSetCreativeModeSlotPacket.class, ServerboundSelectBundleItemPacket.class,
+            ServerboundContainerButtonClickPacket.class, ServerboundContainerSlotStateChangedPacket.class,
+            ServerboundPlaceRecipePacket.class, ServerboundRenameItemPacket.class, ServerboundEditBookPacket.class,
+            ServerboundSignUpdatePacket.class, ServerboundClientCommandPacket.class, ServerboundSpectatorActionPacket.class,
+            ServerboundTeleportToEntityPacket.class);
 
     public static boolean busy() { return state != State.IDLE; }
 
-    public static void requestManual() { manualRequested = true; }
+    public static void request(Job j) { requested = j; }
 
     // ------------------------------------------------------------------ Tick
 
@@ -67,17 +106,18 @@ public final class Scanner {
         int t = AhSniper.ticks;
         switch (state) {
             case IDLE -> {
-                boolean due = Config.active && System.currentTimeMillis() >= nextScanAt;
-                if ((due || manualRequested) && !Hooks.scanOk()) {
-                    if (manualRequested) AhSniper.msg("§cScan nicht möglich: Hook fürs unsichtbare Öffnen fehlt (siehe ahsniper/log.txt).");
-                    manualRequested = false;
-                    nextScanAt = System.currentTimeMillis() + 60_000L;
+                long now = System.currentTimeMillis();
+                Job want = requested;
+                if (want == null && Config.active && now >= nextScanAt && now - lastActionAt > IDLE_BEFORE_SCAN) want = Job.SNIPE;
+                if (want == null) return;
+                if (!Hooks.scanOk()) {
+                    if (requested != null) AhSniper.msg("§cNicht möglich: Hook fürs unsichtbare Öffnen fehlt (siehe ahsniper/log.txt).");
+                    requested = null;
+                    nextScanAt = now + 60_000L;
                     return;
                 }
-                if ((due || manualRequested) && mc.gui.screen() == null && p.containerMenu == p.inventoryMenu
-                        && !Dump.armed) {
-                    start(mc, manualRequested);
-                }
+                boolean free = mc.gui.screen() == null || mc.gui.screen() instanceof SniperScreen;
+                if (free && p.containerMenu == p.inventoryMenu && !Dump.armed) start(mc, want);
             }
             case WAIT_OPEN -> {
                 if (t - startTick > OPEN_TIMEOUT) abort("AH hat sich nicht geöffnet (Timeout). Stimmt der Befehl /" + Config.command + "?");
@@ -91,26 +131,48 @@ public final class Scanner {
                 if (p.containerMenu.containerId != containerId) { finish(); return; }
                 if (t - lastUpdateTick >= SETTLE_TICKS) readPage(mc, p);
             }
+            case WAIT_CLICK -> {
+                if (p.containerMenu.containerId != containerId) { finish(); return; }
+                if (t >= clickAt) {
+                    mc.gameMode.handleContainerInput(containerId, pendingSlot, 0, ContainerInput.PICKUP, p);
+                    state = State.WAIT_PAGE;
+                    clickTick = t;
+                    updatesAtClick = updates;
+                }
+            }
         }
     }
 
-    private static void start(Minecraft mc, boolean isManual) {
-        manual = isManual;
-        manualRequested = false;
+    private static void start(Minecraft mc, Job j) {
+        manual = requested != null;
+        requested = null;
+        job = j;
+        phase = Phase.AH;
         nextScanAt = System.currentTimeMillis() + Math.max(Config.MIN_INTERVAL, Config.interval) * 1000L;
         state = State.WAIT_OPEN;
         startTick = AhSniper.ticks;
         containerId = -1;
-        page = 0;
+        page = 0; totalPages = 0; historyEntries = 0; newSales = 0;
         lastSig = null;
         seenSigs.clear();
         found.clear();
         updates = 0;
-        if (manual) AhSniper.msg("§7Scanne Auktionshaus …");
+        if (manual) AhSniper.msg(switch (j) {
+            case SNIPE -> "§7Scanne Auktionshaus …";
+            case MARKET -> "§7Lese alle AH-Seiten für den Richtwert … §8(nichts anklicken, bis es fertig ist)";
+            case HISTORY -> "§7Lese die Auktionshistorie … §8(nichts anklicken, bis es fertig ist)";
+        });
         mc.getConnection().sendCommand(Config.command);
     }
 
-    // ------------------------------------------------------------------ Pakete (Main-Thread)
+    // ------------------------------------------------------------------ Pakete
+
+    /** Vor jedem ausgehenden Paket (Main-Thread). Spieler-Aktion während Scan -> AH vorher schließen. */
+    public static void beforeSend(Packet<?> pkt) {
+        if (!PLAYER_ACTIONS.contains(pkt.getClass())) return;
+        lastActionAt = System.currentTimeMillis();
+        if (state != State.IDLE) abortForPlayer();
+    }
 
     /** @return true = Fenster NICHT anzeigen (eigener Scan läuft). */
     public static boolean onOpenScreen(ClientboundOpenScreenPacket pkt) {
@@ -126,8 +188,7 @@ public final class Scanner {
             }
             return false;
         }
-        if (!Config.isAhTitle(title)) {
-            // Server hat etwas anderes geöffnet -> nicht zeigen, sauber schließen, Scan abbrechen
+        if (!Config.isAhTitle(title) && !Config.isHistoryTitle(title)) {
             p.connection.send(new ServerboundContainerClosePacket(pkt.getContainerId()));
             containerId = -1;
             if (!title.equals(lastTitleWarn) || manual) {
@@ -154,7 +215,6 @@ public final class Scanner {
         return true;
     }
 
-    /** SetContent / SetSlot für einen Container angekommen. */
     public static void onContainerUpdate(int id) {
         if (state != State.IDLE && id == containerId && id != 0) {
             updates++;
@@ -164,50 +224,77 @@ public final class Scanner {
 
     /** Ein Bildschirm soll geöffnet werden, während wir scannen -> Scan abbrechen, Spieler hat Vorrang. */
     public static void onSetScreen(Object next) {
-        if (state != State.IDLE && next != null) abort(null);
+        if (state != State.IDLE && next != null && !(next instanceof SniperScreen)) abortForPlayer();
     }
 
     // ------------------------------------------------------------------ Seite lesen
 
     private static void readPage(Minecraft mc, LocalPlayer p) {
-        AbstractContainerMenu menu = p.containerMenu;
-        List<Slot> top = topSlots(menu, p);
+        List<Slot> top = topSlots(p.containerMenu, p);
         StringBuilder sig = new StringBuilder();
         for (Slot s : top) {
             ItemStack st = s.getItem();
             if (!st.isEmpty()) sig.append(s.index).append(':').append(AhSniper.itemId(st)).append(':')
-                    .append(st.getCount()).append(':').append(AhSniper.plain(st.getHoverName())).append(';');
+                    .append(st.getCount()).append(':').append(AhSniper.plain(st.getHoverName()))
+                    .append(Listing.loreLines(st).hashCode()).append(';');
         }
         String sg = sig.toString();
         if (sg.equals(lastSig) && AhSniper.ticks - clickTick < PAGE_TIMEOUT) {
-            // Nur ein Resync nach dem Klick, neue Seite noch nicht da -> weiter warten
-            state = State.WAIT_PAGE;
+            state = State.WAIT_PAGE;           // nur ein Resync nach dem Klick -> weiter warten
             updatesAtClick = updates;
             return;
         }
         if (!seenSigs.add(sg)) { finish(); return; }
         lastSig = sg;
         page++;
+        totalPages++;
 
-        int priced = 0;
-        for (Slot s : top) {
-            ItemStack st = s.getItem();
-            if (st.isEmpty()) continue;
-            Listing l = new Listing(page, s.index, st);
-            if (l.price != null) { found.add(l); priced++; }
+        if (phase == Phase.AH) {
+            int priced = 0;
+            for (Slot s : top) {
+                ItemStack st = s.getItem();
+                if (st.isEmpty()) continue;
+                Listing l = new Listing(page, s.index, st);
+                if (l.price != null) { found.add(l); Market.observeOffer(l); priced++; }
+            }
+            AhSniper.log("Scan (" + job + ") Seite " + page + ": " + priced + " Angebote mit SKP");
+
+            if (job == Job.HISTORY) {
+                int h = findHistoryButton(top);
+                if (h < 0) {
+                    AhSniper.msg("§cHistorie-Button im AH nicht gefunden. §7(/sniper set historieslot <nr> oder historiename …, Tipp: /sniper dump)");
+                    finish();
+                    return;
+                }
+                phase = Phase.HISTORY;
+                page = 0;
+                seenSigs.clear();            // lastSig bleibt: alte AH-Seite nicht als Historie lesen
+                scheduleClick(h);
+                return;
+            }
+            int cap = job == Job.SNIPE ? Config.maxPages : Config.marketPages;
+            if (page >= cap) { finish(); return; }
+        } else {
+            for (Slot s : top) {
+                ItemStack st = s.getItem();
+                if (st.isEmpty() || Price.sold(Listing.loreLines(st)) == null) continue;
+                historyEntries++;
+                if (Market.observeSale(st)) newSales++;
+            }
+            AhSniper.log("Historie Seite " + page + " gelesen");
+            if (page >= Config.historyPages) { finish(); return; }
         }
-        AhSniper.log("Scan Seite " + page + ": " + priced + " Angebote mit SKP");
-
-        if (page >= Config.maxPages) { finish(); return; }
         int next = findNextButton(top);
         if (next < 0) { finish(); return; }
-        mc.gameMode.handleContainerInput(containerId, next, 0, ContainerInput.PICKUP, p);
-        state = State.WAIT_PAGE;
-        clickTick = AhSniper.ticks;
-        updatesAtClick = updates;
+        scheduleClick(next);
     }
 
-    /** Slots des Containers ohne das Spielerinventar. */
+    private static void scheduleClick(int slot) {
+        pendingSlot = slot;
+        clickAt = AhSniper.ticks + (job == Job.SNIPE ? 0 : (int) Math.round(Config.pageDelay * 20));
+        state = State.WAIT_CLICK;
+    }
+
     public static List<Slot> topSlots(AbstractContainerMenu menu, LocalPlayer p) {
         List<Slot> out = new ArrayList<>();
         for (Slot s : menu.slots) if (!(s.container instanceof Inventory)) out.add(s);
@@ -229,37 +316,72 @@ public final class Scanner {
         return -1;
     }
 
+    /** @return Slot-Index des Historie-Buttons oder -1. */
+    public static int findHistoryButton(List<Slot> top) {
+        if (Config.historySlot >= 0) {
+            for (Slot s : top) if (s.index == Config.historySlot && s.hasItem()) return s.index;
+            return -1;
+        }
+        for (Slot s : top) {
+            if (!s.hasItem()) continue;
+            ItemStack st = s.getItem();
+            if (Config.historyNameP().matcher(AhSniper.plain(st.getHoverName())).find() && Price.skp(Listing.loreLines(st)) == null)
+                return s.index;
+        }
+        return -1;
+    }
+
     // ------------------------------------------------------------------ Ende
 
     private static void finish() {
         closeContainer();
         List<Listing> items = new ArrayList<>(found);
         boolean wasManual = manual;
-        int pages = page;
+        Job j = job;
+        Phase ph = phase;
+        int pages = totalPages, entries = historyEntries, fresh = newSales;
         reset();
-        evaluate(items, pages, wasManual);
+        Market.save();
+        evaluate(items, pages, wasManual && j == Job.SNIPE);
+        if (j == Job.MARKET && wasManual)
+            AhSniper.msg("§aMarkt gelesen: §f" + pages + "§7 Seite(n), §f" + items.size() + "§7 Angebote mit SKP. §8(" + Market.offerCount() + " Angebote gespeichert)");
+        if (j == Job.HISTORY) {
+            if (ph == Phase.HISTORY) AhSniper.msg("§aHistorie gelesen: §f" + entries + "§7 Einträge, davon §f" + fresh + "§7 neu. §8(" + Market.saleCount() + " Verkäufe gespeichert)");
+            if (ph == Phase.HISTORY && entries == 0) AhSniper.msg("§eKeine Verkaufspreise erkannt – bitte /sniper dump in der Historie machen und mir schicken.");
+        }
     }
 
-    /** Scan abbrechen (z. B. weil der Spieler ein Menü öffnet). reason == null -> still. */
+    /** Spieler macht etwas -> sofort schließen, still (bei manuellen Jobs mit Hinweis). */
+    private static void abortForPlayer() {
+        if (state == State.IDLE) return;
+        boolean wasManual = manual;
+        Job j = job;
+        abort(null);
+        if (wasManual && j != Job.SNIPE) AhSniper.msg("§eAbgebrochen, weil du etwas geöffnet/benutzt hast. Einfach nochmal starten.");
+    }
+
     public static void abort(String reason) {
         if (state == State.IDLE) return;
         if (state == State.WAIT_OPEN) swallowOpenUntil = AhSniper.ticks + OPEN_TIMEOUT;
-        closeContainer();
+        State was = state;
+        state = State.IDLE;           // zuerst: das Schließen-Paket soll nicht erneut hier landen
+        if (was != State.WAIT_OPEN) closeContainer();
         if (reason != null) {
             AhSniper.msg("§c" + reason);
             AhSniper.log("Scan abgebrochen: " + reason);
         }
-        // nicht sofort neu versuchen, sondern im normalen Takt
         reset();
+        Market.save();
     }
 
     private static void closeContainer() {
         Minecraft mc = Minecraft.getInstance();
         LocalPlayer p = mc.player;
         if (p == null || containerId <= 0) return;
-        p.connection.send(new ServerboundContainerClosePacket(containerId));
-        if (p.containerMenu.containerId == containerId) p.containerMenu = p.inventoryMenu;
+        int id = containerId;
         containerId = -1;
+        p.connection.send(new ServerboundContainerClosePacket(id));
+        if (p.containerMenu.containerId == id) p.containerMenu = p.inventoryMenu;
     }
 
     private static void reset() {
@@ -272,24 +394,28 @@ public final class Scanner {
         long now = System.currentTimeMillis();
         long remind = Config.remindMinutes * 60_000L;
         notified.values().removeIf(ts -> now - ts > Math.max(remind, 60_000L) * 3);
-        int hits = 0, fresh = 0;
+        int hitCount = 0, fresh = 0;
         for (Listing l : items) {
             Watchlist.Entry e = Watchlist.hit(l);
             if (e == null) {
                 if (Watchlist.priceOkWrongSigner(l)) AhSniper.log("Kein Treffer (andere/keine Signierung: " + l.signer + "): " + l.name + " SKP " + l.price);
                 continue;
             }
-            hits++;
+            hitCount++;
             Long last = notified.get(l.key());
             if (last != null && now - last < remind && !wasManual) continue;
             notified.put(l.key(), now);
             fresh++;
+            hits.addFirst(new Hit(l, e));
+            while (hits.size() > 50) hits.removeLast();
             AhSniper.msg("§a§lTREFFER §f" + (l.count > 1 ? l.count + "x " : "") + l.name + (l.signer != null ? " §7(sig. " + l.signer + ")" : "") + " §7für §e" + AhSniper.fmt(l.price)
                     + " §7(Ziel ≤ " + AhSniper.fmt(e.maxPrice) + ") §8Seite " + l.page);
             AhSniper.log("TREFFER " + l.name + " (" + l.id + ") SKP " + l.price + " Ziel " + e.maxPrice + " Seite " + l.page + " Slot " + l.slot);
         }
         if (fresh > 0) AhSniper.ding();
-        AhSniper.log("Scan fertig: " + pages + " Seite(n), " + items.size() + " Angebote, " + hits + " Treffer");
-        if (wasManual) AhSniper.msg("§7Scan fertig: §f" + pages + "§7 Seite(n), §f" + items.size() + "§7 Angebote mit SKP, §f" + hits + "§7 Treffer.");
+        AhSniper.log("Scan fertig: " + pages + " Seite(n), " + items.size() + " Angebote, " + hitCount + " Treffer");
+        lastScanAt = now;
+        lastScanInfo = pages + " Seite(n), " + items.size() + " Angebote, " + hitCount + " Treffer";
+        if (wasManual) AhSniper.msg("§7Scan fertig: §f" + pages + "§7 Seite(n), §f" + items.size() + "§7 Angebote mit SKP, §f" + hitCount + "§7 Treffer.");
     }
 }

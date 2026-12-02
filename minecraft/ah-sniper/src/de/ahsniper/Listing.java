@@ -19,6 +19,13 @@ public final class Listing {
     public final Double price;
     /** Spielername aus "Signiert von <Name> am …" oder null. */
     public final String signer;
+    /** Schlüssel für die Preisdatenbank: Item-ID + Name (+ Signierer). */
+    public final String itemKey;
+    /** Restlaufzeit laut Lore in ms, -1 = unbekannt. */
+    public final long remainingMs;
+
+    private static final Pattern TIME_PART = Pattern.compile("(?i)(\\d+)\\s*(tag|tage|std|stunde|stunden|min|minute|minuten|sek|sekunde|sekunden)\\b");
+    private static final Pattern TIME_LABEL = Pattern.compile("(?i)(verbleib|restzeit|endet|l(ä|ae)uft ab)");
 
     private static final Pattern SIGNED = Pattern.compile("(?i)signiert\\s+von\\s+([A-Za-z0-9_]+)");
     /** Ab dieser Zeile beginnt der AH-Teil (Gebot, Sofortkauf, Restzeit) – davor steht das eigentliche Item. */
@@ -33,6 +40,37 @@ public final class Listing {
         this.lore = loreLines(st);
         this.price = Price.skp(lore);
         this.signer = signer(lore);
+        this.itemKey = itemKey(id, name, signer);
+        this.remainingMs = remaining(lore);
+    }
+
+    public static String itemKey(String id, String name, String signer) {
+        return id + "|" + name + (signer != null ? "|sig:" + signer : "");
+    }
+
+    public static String itemKey(ItemStack st) {
+        return itemKey(AhSniper.itemId(st), AhSniper.plain(st.getHoverName()), signer(loreLines(st)));
+    }
+
+    /** "Verbleibende Zeit: 3 Stunden, 4 Minuten" -> ms. Sucht nur ab der Zeit-Überschrift. */
+    public static long remaining(List<String> lore) {
+        int start = -1;
+        for (int i = 0; i < lore.size(); i++) if (TIME_LABEL.matcher(lore.get(i)).find()) { start = i; break; }
+        if (start < 0) return -1;
+        StringBuilder sb = new StringBuilder();
+        for (int i = start; i < Math.min(lore.size(), start + 3); i++) sb.append(lore.get(i)).append(' ');
+        Matcher m = TIME_PART.matcher(sb);
+        long ms = 0; boolean any = false;
+        while (m.find()) {
+            long n = Long.parseLong(m.group(1));
+            String u = m.group(2).toLowerCase();
+            if (u.startsWith("tag")) ms += n * 86_400_000L;
+            else if (u.startsWith("st")) ms += n * 3_600_000L;
+            else if (u.startsWith("min")) ms += n * 60_000L;
+            else ms += n * 1000L;
+            any = true;
+        }
+        return any ? ms : -1;
     }
 
     /** Signierer aus den Lore-Zeilen (nur der Name, ohne Datum/Code), sonst null. */

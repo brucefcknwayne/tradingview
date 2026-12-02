@@ -1,52 +1,53 @@
-# AH-Sniper (Fabric, Minecraft 26.3 / LabyMod)
+# AH-Sniper 2.0 (Fabric, Minecraft 26.3 / LabyMod)
 
-Scannt das Auktionshaus im Hintergrund, ohne dass das Menü sichtbar wird, und meldet Items aus der Watchlist,
-deren **Sofortkaufpreis (SKP)** bei oder unter dem Zielpreis liegt. Der Auktions-/Gebotspreis wird ignoriert.
-**Kauft nie automatisch.** Die Meldung ist eine lokale Chatzeile mit Level-up-Sound, rein clientseitig.
+Clientseitige Mod für das GrieferGames-Auktionshaus. **Kauft nie automatisch.**
+
+- **Sniper:** scannt das AH im Hintergrund, ohne dass ein Menü sichtbar wird, und meldet Items von der Watchlist,
+  deren **Sofortkaufpreis (SKP)** bei oder unter dem Zielpreis liegt. Die Meldung ist eine lokale Chatzeile mit Sound.
+- **Preise:** liest auf Befehl die **Auktionshistorie** (echte Verkaufspreise) und alle AH-Seiten (aktuelle Angebote).
+  Unter jedem Item-Tooltip (Inventar, Truhen, AH) stehen dann **AH-Richtwert** und **Ø verkauft**.
+- **Menü:** `/sniper` öffnet ein Menü mit den Tabs Watchlist, Treffer, Preise und Einstellungen.
 
 ## Installation
-`dist/ahsniper-1.2.1-26.3.jar` in den Mods-Ordner legen. Daten liegen in `.minecraft/ahsniper/`
-(`config.txt`, `watchlist.txt`, `log.txt`, `dump-*.txt`).
+`dist/ahsniper-2.0.0-26.3.jar` in den Mods-Ordner legen. Daten liegen in `.minecraft/ahsniper/`
+(`config.txt`, `watchlist.txt`, `markt.txt`, `log.txt`, `dump-*.txt`).
 
 ## Bedienung
-| Befehl | Wirkung |
+| Was | Wie |
 |---|---|
-| `/sniper an` / `/sniper aus` | Hintergrund-Scan ein/aus (Standard: aus) |
-| `/sniper add 1500 gold_ingot` | Item-ID, SKP ≤ 1500 |
-| `/sniper add 2k Goldbarren` | Anzeigename enthält „Goldbarren“ |
-| `/sniper add 1500 hand` | Item in der Hand |
-| **Shift+Klick im AH** | öffnet das Sniper-Fenster: Zielpreis eintippen, Enter. Der Klick geht nicht an den Server. Ist das Item signiert („Signiert von X“), muss das gesnipte Item vom **selben Spieler** signiert sein (Datum/Code egal, im Fenster abschaltbar) |
-| `/sniper liste` / `/sniper del <nr>` | Watchlist |
-| `/sniper intervall <sek>` | Scan-Abstand, mindestens 10 s, Standard 15 s |
-| `/sniper scan` | einmal sofort scannen (Test) |
-| `/sniper dump` | Lernmodus: AH öffnen, 1x weiterblättern, schließen → `dump-*.txt` |
-| `/sniper status`, `/sniper set <name> <wert>`, `/sniper reload` | Einstellungen |
+| Menü | `/sniper` |
+| Item auf die Watchlist | im AH **Shift+Klick** aufs Item → Zielpreis → Enter (der Klick geht nicht an den Server) |
+| Scan an/aus | Menü oben rechts oder `/sniper an` / `/sniper aus` |
+| Historie lesen (Ø verkauft) | Menü → Preise → „Historie lesen“ oder `/sniper historie` (z. B. 1× am Tag) |
+| Markt lesen (Richtwert) | Menü → Preise → „Markt lesen“ oder `/sniper markt` |
+| Preis eines Items | Maus drüber (Tooltip) oder `/sniper preis [name]` |
+| Weitere Befehle | `/sniper add <preis> <id/name/hand>`, `/sniper liste`, `/sniper del <nr>`, `/sniper scan`, `/sniper dump`, `/sniper set <name> <wert>`, `/sniper hilfe` |
 
-Einstellungen (`config.txt`): `befehl`, `titel` (Regex für den AH-Fenstertitel), `skp` (Regex für die SKP-Zeile,
-Gruppe 1 = Zahl), `weiter` (Slot des „Nächste Seite“-Buttons oder `auto`), `weitername`, `seiten`, `shift`, `erinnern`.
+**Richtwert** = Median der Sofortkauf-Angebote der letzten 24 h (pro Stück, im Tooltip × Stackgröße).
+**Ø verkauft** = Durchschnitt der Verkäufe aus der Auktionshistorie der letzten 30 Tage.
 
 ## Signierte Items
-Watchlist-Zeile `2000000|name|Blumen-Suffix|AbgegriefftHD` bedeutet: Der Name enthält „Blumen-Suffix“, SKP ≤ 2.000.000
-**und** „Signiert von AbgegriefftHD“. Der Name muss exakt gleich sein, also keine Doppelgänger-Buchstaben und kein
-anderer Spieler. Datum und Code werden ignoriert. Abgelehnte Angebote stehen in `log.txt`.
+Wird ein signiertes Item („Signiert von X“) per Shift+Klick hinzugefügt, muss das gesnipte Item vom **selben Spieler**
+signiert sein. Datum und Code werden nicht verglichen. Auch die Preise werden pro Signierer getrennt geführt.
+
+## Schutz vor „InvProtection – Du hast noch ein Menü geöffnet“
+Während eines unsichtbaren Scans ist das AH auf dem Server offen. Sobald du etwas mit Items machst (Hotbar scrollen,
+benutzen, abbauen, schlagen, droppen …), schließt die Mod das unsichtbare AH **vor** deiner Aktion. Ein automatischer
+Scan startet erst, wenn du ein paar Sekunden nichts benutzt hast.
 
 ## Funktionsweise des Silent Scans
-1. Alle *intervall* Sekunden wird `/ah` an den Server geschickt, aber nur, wenn gerade kein Menü/Chat offen ist.
-2. `ClientPacketListener.handleOpenScreen` wird direkt vor `MenuScreens.create` abgefangen: Es wird kein Screen gezeigt,
-   aber `player.containerMenu` gesetzt, damit SetContent/SetSlot die Slots füllen.
-3. Nach kurzer Ruhe werden die Slots gelesen und der SKP aus dem Lore geparst.
-4. Der „Nächste Seite“-Button wird geklickt (normaler Container-Klick), bis keine neue Seite mehr kommt oder *seiten* erreicht ist.
-5. Danach wird ein Close-Paket gesendet, die Watchlist geprüft und gemeldet (dasselbe Angebot frühestens nach *erinnern* Minuten erneut).
-6. Öffnet der Spieler während des Scans ein Menü, wird der Scan sofort sauber abgebrochen.
+1. Der AH-Befehl wird gesendet.
+2. `handleOpenScreen` wird abgefangen: Es wird kein Screen geöffnet, aber `player.containerMenu` gesetzt.
+3. Nach SetContent/SetSlot werden die Slots gelesen, der SKP aus dem Lore geparst und „Nächste Seite“ geklickt.
+4. Bei `historie` wird zusätzlich der Historie-Button (unten links, per Name erkannt) geklickt und die Historie durchgeblättert.
+5. Am Ende wird ein Close-Paket gesendet.
 
 ## Absturzschutz
-Alle Mixin-Hooks haben eine exakte Signatur und `require = 0`. Fehlt ein Hook, startet das Spiel trotzdem.
-Beim Start steht in `log.txt` (Zeile „Hooks: …“), welche Hooks aktiv sind. Fehlende Funktionen werden nach dem Betreten
-einer Welt im Chat gemeldet. Ohne den Hook fürs unsichtbare Öffnen scannt die Mod nicht.
+Alle Mixin-Hooks haben eine exakte Signatur und `require = 0`. In `log.txt` steht beim Start eine Zeile „Hooks: …“.
+Fehlende Funktionen werden im Chat gemeldet. Ohne den Hook fürs unsichtbare Öffnen scannt die Mod nicht.
 
 ## Bauen
-`./build.sh` braucht JDK 25, curl und python3. Es lädt den echten 26.3-Client und die Bibliotheken von Mojang
-sowie Fabric Loader und Mixin. Ab 26.x ist Minecraft unverschleiert, daher wird ohne Stubs, Refmap und Remapping
-direkt gegen die echten Klassen kompiliert.
+`./build.sh` braucht JDK 25, curl und python3. Es kompiliert direkt gegen den echten 26.3-Client
+(ab 26.x unverschleiert: keine Stubs, kein Refmap).
 
 Hinweis: Automatisches Abfragen des AH kann serverseitig als Botting gewertet werden. Das Intervall ruhig lassen.

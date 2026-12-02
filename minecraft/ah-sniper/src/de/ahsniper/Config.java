@@ -35,14 +35,32 @@ public final class Config {
     public static boolean shiftAdd = true;
     /** Dasselbe Angebot frühestens nach so vielen Minuten erneut melden. */
     public static int remindMinutes = 10;
+    /** Preise (Richtwert / Ø verkauft) im Tooltip anzeigen. */
+    public static boolean tooltip = true;
+    /** Titel der Auktionshistorie. */
+    public static String historyTitle = "(?i)(historie|verlauf)";
+    /** Name des Historie-Buttons im AH (unten links). */
+    public static String historyName = "(?i)(historie|verlauf)";
+    /** Slot des Historie-Buttons, -1 = automatisch über den Namen. */
+    public static int historySlot = -1;
+    /** Verkaufspreis in der Historie, Gruppe 1 = Zahl (Fallback: skp-Muster). */
+    public static String sold = "(?i)(?:verkauft\\w*(?:\\s*(?:f(?:ü|ue)r|zu|um))?|bezahlt|endpreis|kaufpreis)\\D{0,30}?(\\d[\\d.,]*(?:\\s*(?:mrd|mio|tsd|k|m)(?![a-z]))?)";
+    /** Max. Seiten für /sniper historie bzw. /sniper markt. */
+    public static int historyPages = 50;
+    public static int marketPages = 100;
+    /** Pause zwischen zwei Seiten bei /sniper historie und /sniper markt (Sekunden). */
+    public static double pageDelay = 1.0;
 
-    private static Pattern titleP, skpP, nextNameP;
+    private static Pattern titleP, skpP, nextNameP, historyTitleP, historyNameP, soldP;
 
     public static Pattern titleP() { return titleP; }
     public static Pattern skpP() { return skpP; }
     public static Pattern nextNameP() { return nextNameP; }
 
     public static boolean isAhTitle(String t) { return t != null && titleP.matcher(t).find(); }
+    public static boolean isHistoryTitle(String t) { return t != null && historyTitleP.matcher(t).find(); }
+    public static Pattern historyNameP() { return historyNameP; }
+    public static Pattern soldP() { return soldP; }
 
     private static Path file() { return AhSniper.dir.resolve("config.txt"); }
 
@@ -81,6 +99,18 @@ public final class Config {
                 case "seiten" -> maxPages = Math.max(1, Math.min(50, Integer.parseInt(value)));
                 case "shift" -> shiftAdd = bool(value);
                 case "erinnern" -> remindMinutes = Math.max(0, Integer.parseInt(value));
+                case "tooltip" -> tooltip = bool(value);
+                case "historietitel" -> { Pattern.compile(value); historyTitle = value; }
+                case "historiename" -> { Pattern.compile(value); historyName = value; }
+                case "historieslot" -> historySlot = value.equalsIgnoreCase("auto") ? -1 : Integer.parseInt(value);
+                case "verkauft" -> {
+                    Pattern p = Pattern.compile(value);
+                    if (p.matcher("").groupCount() < 1) return "verkauft braucht eine Klammer-Gruppe für die Zahl";
+                    sold = value;
+                }
+                case "historieseiten" -> historyPages = Math.max(1, Math.min(500, Integer.parseInt(value)));
+                case "marktseiten" -> marketPages = Math.max(1, Math.min(500, Integer.parseInt(value)));
+                case "tempo" -> pageDelay = Math.max(0.5, Math.min(10, Double.parseDouble(value.replace(',', '.'))));
                 default -> { return "Unbekannte Einstellung: " + key; }
             }
         } catch (Exception e) {
@@ -100,6 +130,9 @@ public final class Config {
         titleP = Pattern.compile(title);
         skpP = Pattern.compile(skp);
         nextNameP = Pattern.compile(nextName);
+        historyTitleP = Pattern.compile(historyTitle);
+        historyNameP = Pattern.compile(historyName);
+        soldP = Pattern.compile(sold);
     }
 
     public static Map<String, String> values() {
@@ -114,6 +147,14 @@ public final class Config {
         m.put("seiten", String.valueOf(maxPages));
         m.put("shift", shiftAdd ? "an" : "aus");
         m.put("erinnern", String.valueOf(remindMinutes));
+        m.put("tooltip", tooltip ? "an" : "aus");
+        m.put("historietitel", historyTitle);
+        m.put("historiename", historyName);
+        m.put("historieslot", historySlot < 0 ? "auto" : String.valueOf(historySlot));
+        m.put("verkauft", sold);
+        m.put("historieseiten", String.valueOf(historyPages));
+        m.put("marktseiten", String.valueOf(marketPages));
+        m.put("tempo", String.valueOf(pageDelay));
         return m;
     }
 
@@ -131,6 +172,11 @@ public final class Config {
             sb.append("# seiten     = max. Seiten pro Scan\n");
             sb.append("# shift      = Shift+Klick im AH öffnet das Sniper-Fenster\n");
             sb.append("# erinnern   = gleiches Angebot erst nach so vielen Minuten erneut melden\n");
+            sb.append("# tooltip    = Richtwert / Ø verkauft im Tooltip anzeigen\n");
+            sb.append("# historietitel / historiename / historieslot = Erkennung der Auktionshistorie und ihres Buttons\n");
+            sb.append("# verkauft   = Regex für den Verkaufspreis in der Historie, Gruppe 1 = Zahl\n");
+            sb.append("# historieseiten / marktseiten = max. Seiten für /sniper historie bzw. /sniper markt\n");
+            sb.append("# tempo      = Sekunden Pause zwischen zwei Seiten bei historie/markt\n");
             for (var e : values().entrySet()) sb.append(e.getKey()).append('=').append(e.getValue()).append('\n');
             Files.writeString(file(), sb, StandardCharsets.UTF_8);
         } catch (Exception e) { AhSniper.log("Config speichern fehlgeschlagen", e); }

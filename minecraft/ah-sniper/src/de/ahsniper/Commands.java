@@ -4,6 +4,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.world.item.ItemStack;
 
 import java.util.Arrays;
+import java.util.List;
 import java.util.Map;
 
 /** Befehle /sniper … (Alias /ahs). Werden abgefangen und NICHT an den Server geschickt. */
@@ -16,15 +17,20 @@ public final class Commands {
         if (p.length == 0) return false;
         String root = p[0].toLowerCase();
         if (!root.equals("sniper") && !root.equals("ahs")) return false;
-        String sub = p.length > 1 ? p[1].toLowerCase() : "hilfe";
+        if (p.length == 1) { AhSniper.openLater = new SniperScreen(); return true; }
+        String sub = p[1].toLowerCase();
         switch (sub) {
+            case "menu", "menü", "gui" -> AhSniper.openLater = new SniperScreen();
+            case "historie", "history" -> start(Scanner.Job.HISTORY);
+            case "markt", "market" -> start(Scanner.Job.MARKET);
+            case "preis", "price", "wert" -> preis(p);
             case "an", "on" -> toggle(true);
             case "aus", "off" -> toggle(false);
             case "add", "hinzu", "+" -> add(p);
             case "del", "entfernen", "remove", "-" -> del(p);
             case "liste", "list", "l" -> liste();
             case "intervall" -> set("intervall", p.length > 2 ? p[2] : "");
-            case "scan", "jetzt" -> scan();
+            case "scan", "jetzt" -> start(Scanner.Job.SNIPE);
             case "dump", "lernen" -> dump();
             case "set" -> {
                 if (p.length < 4) { einstellungen(); break; }
@@ -39,6 +45,7 @@ public final class Commands {
 
     private static void hilfe() {
         AhSniper.chat("§6===== AH-Sniper =====");
+        AhSniper.chat("§e/sniper §7– Menü öffnen (alles per Klick)");
         AhSniper.chat("§7Meldet Items, deren §fSofortkaufpreis (SKP)§7 ≤ deinem Zielpreis ist. Kauft nie automatisch.");
         AhSniper.chat("§e/sniper an§7 | §e/sniper aus §7– Hintergrund-Scan ein/aus");
         AhSniper.chat("§e/sniper add <preis> <id oder name> §7– z. B. §f/sniper add 1500 gold_ingot");
@@ -47,6 +54,9 @@ public final class Commands {
         AhSniper.chat("§e/sniper liste §7| §e/sniper del <nr> §7– Watchlist ansehen / löschen");
         AhSniper.chat("§e/sniper intervall <sek> §7– Scan-Abstand (min. " + Config.MIN_INTERVAL + ")");
         AhSniper.chat("§e/sniper scan §7– einmal sofort scannen (Test)");
+        AhSniper.chat("§e/sniper historie §7– Auktionshistorie einmal komplett lesen (Ø verkauft)");
+        AhSniper.chat("§e/sniper markt §7– alle AH-Seiten einmal lesen (Richtwert)");
+        AhSniper.chat("§e/sniper preis [name] §7– Preise zum Item in der Hand / Namen");
         AhSniper.chat("§e/sniper dump §7– Lernmodus: AH öffnen, 1x weiterblättern, schließen");
         AhSniper.chat("§e/sniper status §7| §e/sniper set <name> <wert> §7| §e/sniper reload");
     }
@@ -73,9 +83,9 @@ public final class Commands {
             ItemStack st = player == null ? ItemStack.EMPTY : player.getMainHandItem();
             if (st.isEmpty()) { AhSniper.msg("§cDu hast nichts in der Hand."); return; }
             String sig = Listing.signer(Listing.loreLines(st));
-            e = st.getCustomName() != null
+            e = (st.getCustomName() != null
                     ? new Watchlist.Entry(false, AhSniper.plain(st.getHoverName()), price, sig)
-                    : new Watchlist.Entry(true, AhSniper.itemId(st), price, sig);
+                    : new Watchlist.Entry(true, AhSniper.itemId(st), price, sig)).icon(AhSniper.itemId(st));
         } else if (rest.toLowerCase().startsWith("name:")) {
             e = new Watchlist.Entry(false, rest.substring(5), price);
         } else if (rest.toLowerCase().startsWith("id:")) {
@@ -105,9 +115,30 @@ public final class Commands {
             AhSniper.chat("§7" + (i + 1) + ". " + Watchlist.entries.get(i).describe());
     }
 
-    private static void scan() {
-        if (Scanner.busy()) { AhSniper.msg("§7Scan läuft bereits."); return; }
-        Scanner.requestManual();
+    public static void start(Scanner.Job j) {
+        if (Scanner.busy()) { AhSniper.msg("§7Es läuft bereits ein Scan."); return; }
+        Scanner.request(j);
+    }
+
+    private static void preis(String[] p) {
+        List<String> keys;
+        if (p.length > 2) {
+            keys = Market.findItems(String.join(" ", Arrays.copyOfRange(p, 2, p.length)));
+        } else {
+            var player = Minecraft.getInstance().player;
+            ItemStack st = player == null ? ItemStack.EMPTY : player.getMainHandItem();
+            if (st.isEmpty()) { AhSniper.msg("§eNimm ein Item in die Hand oder: §f/sniper preis <name>"); return; }
+            keys = List.of(Listing.itemKey(st));
+        }
+        if (keys.isEmpty()) { AhSniper.msg("§7Keine Preisdaten gefunden. §8(/sniper markt bzw. /sniper historie lesen)"); return; }
+        for (String k : keys.subList(0, Math.min(5, keys.size()))) {
+            Market.Stats s = Market.stats(k);
+            String[] parts = k.split("\\|");
+            AhSniper.chat("§6" + (parts.length > 1 ? parts[1] : k) + (parts.length > 2 ? " §7(" + parts[2].replace("sig:", "sig. ") + ")" : ""));
+            AhSniper.chat("  §7Richtwert: " + (s.guide != null ? "§e" + Market.money(s.guide) + "§7/Stk §8(" + s.offers + " Angebote" + (s.guideOld ? ", älter" : "") + ")" : "§8–"));
+            AhSniper.chat("  §7Ø verkauft: " + (s.avg != null ? "§e" + Market.money(s.avg) + "§7/Stk §8(" + s.sales + "×, " + Market.money(s.min) + " – " + Market.money(s.max) + ")" : "§8–"));
+            for (var sale : s.recent) AhSniper.chat("  §8" + Market.date(sale.time) + "  §f" + sale.count + "x §7für §e" + Market.money(sale.perPiece * sale.count));
+        }
     }
 
     private static void dump() {

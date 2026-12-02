@@ -110,7 +110,7 @@ public class SnipeScreen extends Screen {
         if (price == null || price <= 0) { error = "Bitte einen gültigen Preis eingeben."; return; }
         String value = byId ? itemId : nameBox.getValue().trim();
         if (value.isEmpty()) { error = "Name darf nicht leer sein."; return; }
-        Watchlist.Entry e = new Watchlist.Entry(byId, value, price, requireSigner ? signer : null);
+        Watchlist.Entry e = new Watchlist.Entry(byId, value, price, requireSigner ? signer : null).icon(itemId);
         boolean isNew = Watchlist.add(e);
         AhSniper.msg((isNew ? "§aHinzugefügt: " : "§aAktualisiert: ") + e.describe()
                 + (Config.active ? "" : " §7(Scan ist AUS – §e/sniper an§7)"));

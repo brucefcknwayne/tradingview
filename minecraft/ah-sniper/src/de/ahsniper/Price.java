@@ -9,11 +9,19 @@ public final class Price {
     private Price() { }
 
     /** @return SKP oder null, wenn das Item keinen Sofortkaufpreis hat (z. B. reine Auktion, Glasscheibe, Button). */
-    public static Double skp(List<String> loreLines) {
+    public static Double skp(List<String> loreLines) { return find(Config.skpP(), loreLines); }
+
+    /** Verkaufspreis eines Eintrags aus der Auktionshistorie (erst "verkauft für …", sonst SKP-Muster). */
+    public static Double sold(List<String> loreLines) {
+        Double v = find(Config.soldP(), loreLines);
+        return v != null ? v : skp(loreLines);
+    }
+
+    /** Erste Zahl hinter dem Muster (Gruppe 1). Zeilen werden verbunden, damit auch "Label:" + Zahl in der nächsten Zeile klappt. */
+    public static Double find(java.util.regex.Pattern pattern, List<String> loreLines) {
         if (loreLines == null || loreLines.isEmpty()) return null;
-        // Zeilen verbinden, damit auch "Sofortkauf:" + Zahl in der nächsten Zeile gefunden wird
         String joined = String.join(" | ", loreLines);
-        Matcher m = Config.skpP().matcher(joined);
+        Matcher m = pattern.matcher(joined);
         while (m.find()) {
             String num = m.group(1);
             Double v = parseNumber(num);

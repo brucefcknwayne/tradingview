@@ -54,6 +54,7 @@ public abstract class ClientPacketListenerMixin {
             Hooks.contentSeen = true;
             Scanner.onContainerUpdate(packet.containerId());
             Dump.onContainerUpdate(packet.containerId());
+            de.ahsniper.Market.onContainerUpdate(packet.containerId());
         } catch (Throwable t) {
             AhSniper.log("Fehler in handleContainerContent", t);
         }
@@ -64,6 +65,7 @@ public abstract class ClientPacketListenerMixin {
         try {
             Scanner.onContainerUpdate(packet.getContainerId());
             Dump.onContainerUpdate(packet.getContainerId());
+            de.ahsniper.Market.onContainerUpdate(packet.getContainerId());
         } catch (Throwable t) {
             AhSniper.log("Fehler in handleContainerSetSlot", t);
         }
