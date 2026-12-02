@@ -18,7 +18,7 @@ public final class Config {
     public static final int MIN_INTERVAL = 10;
 
     public static boolean active = false;
-    public static int interval = 15;
+    public static int interval = 60;
     /** AH-Befehl ohne "/". */
     public static String command = "ah";
     /** Erkennt das AH-Fenster am Titel. */
@@ -30,7 +30,7 @@ public final class Config {
     /** Name des "Nächste Seite"-Buttons (für die automatische Suche). */
     public static String nextName = "(?i)(n(ä|ae)chste|next|weiter|vorw(ä|ae)rts|→|»)";
     /** Maximal so viele Seiten pro Scan. */
-    public static int maxPages = 5;
+    public static int maxPages = 0;
     /** Shift+Klick im AH öffnet das Sniper-Fenster. */
     public static boolean shiftAdd = true;
     /** Dasselbe Angebot frühestens nach so vielen Minuten erneut melden. */
@@ -67,7 +67,7 @@ public final class Config {
     private static Path file() { return AhSniper.dir.resolve("config.txt"); }
 
     /** Version der Standardwerte – ältere Config-Dateien bekommen einmalig die neuen Standards. */
-    private static final int VERSION = 3;
+    private static final int VERSION = 4;
 
     public static void load() {
         int fileVersion = 0;
@@ -88,6 +88,8 @@ public final class Config {
             }
         } catch (Exception e) { AhSniper.log("Config laden fehlgeschlagen", e); }
         if (fileVersion < 3) { pageDelay = 0.0; historyPages = 500; marketPages = 500; fullScanMinutes = 10; }
+        // AH ist nach Ablaufzeit sortiert -> neue Angebote können auf jeder Seite stehen: immer alle Seiten, ruhigerer Takt
+        if (fileVersion < 4) { maxPages = 0; if (interval < 60) interval = 60; }
         compile();
         save();
     }
@@ -107,7 +109,7 @@ public final class Config {
                 }
                 case "weiter" -> nextSlot = value.equalsIgnoreCase("auto") ? -1 : Integer.parseInt(value);
                 case "weitername" -> { Pattern.compile(value); nextName = value; }
-                case "seiten" -> maxPages = Math.max(1, Math.min(50, Integer.parseInt(value)));
+                case "seiten" -> maxPages = value.equalsIgnoreCase("alle") ? 0 : Math.max(0, Math.min(500, Integer.parseInt(value)));
                 case "shift" -> shiftAdd = bool(value);
                 case "erinnern" -> remindMinutes = Math.max(0, Integer.parseInt(value));
                 case "tooltip" -> tooltip = bool(value);
@@ -156,7 +158,7 @@ public final class Config {
         m.put("skp", skp);
         m.put("weiter", nextSlot < 0 ? "auto" : String.valueOf(nextSlot));
         m.put("weitername", nextName);
-        m.put("seiten", String.valueOf(maxPages));
+        m.put("seiten", maxPages <= 0 ? "alle" : String.valueOf(maxPages));
         m.put("shift", shiftAdd ? "an" : "aus");
         m.put("erinnern", String.valueOf(remindMinutes));
         m.put("tooltip", tooltip ? "an" : "aus");
@@ -182,7 +184,7 @@ public final class Config {
             sb.append("# skp        = Regex für den Sofortkaufpreis im Lore, Gruppe 1 = Zahl\n");
             sb.append("# weiter     = Slot des 'Nächste Seite'-Buttons oder auto\n");
             sb.append("# weitername = Regex für den Namen des 'Nächste Seite'-Buttons (bei weiter=auto)\n");
-            sb.append("# seiten     = max. Seiten pro Scan\n");
+            sb.append("# seiten     = Seiten pro Sniper-Scan (alle = komplettes AH)\n");
             sb.append("# shift      = Shift+Klick im AH öffnet das Sniper-Fenster\n");
             sb.append("# erinnern   = gleiches Angebot erst nach so vielen Minuten erneut melden\n");
             sb.append("# tooltip    = Richtwert / Ø verkauft im Tooltip anzeigen\n");

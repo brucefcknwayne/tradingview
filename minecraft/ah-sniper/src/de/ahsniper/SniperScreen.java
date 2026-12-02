@@ -299,7 +299,8 @@ public class SniperScreen extends Screen {
         flat(tgx, y + SROW * 2, 34, 16, null, S_TOGGLE, () -> Config.tooltip, "Preise im Tooltip", () -> set("tooltip", Config.tooltip ? "aus" : "an"));
 
         stepper(c2, y, () -> set("intervall", String.valueOf(Config.interval - 5)), () -> set("intervall", String.valueOf(Config.interval + 5)));
-        stepper(c2, y + SROW, () -> set("seiten", String.valueOf(Config.maxPages - 1)), () -> set("seiten", String.valueOf(Config.maxPages + 1)));
+        stepper(c2, y + SROW, () -> set("seiten", String.valueOf(Config.maxPages <= 0 ? 20 : Config.maxPages - 1)),
+                () -> set("seiten", String.valueOf(Config.maxPages <= 0 ? 0 : Config.maxPages >= 20 ? 0 : Config.maxPages + 1)));
         stepper(c2, y + SROW * 2, () -> set("vollscan", String.valueOf(Math.max(0, Config.fullScanMinutes - 5))), () -> set("vollscan", String.valueOf(Config.fullScanMinutes + 5)));
         stepper(c2, y + SROW * 3, () -> set("erinnern", String.valueOf(Math.max(0, Config.remindMinutes - 5))), () -> set("erinnern", String.valueOf(Config.remindMinutes + 5)));
         stepper(c2, y + SROW * 4, () -> set("tempo", String.valueOf(Config.pageDelay - 0.1)), () -> set("tempo", String.valueOf(Config.pageDelay + 0.1)));
@@ -371,7 +372,7 @@ public class SniperScreen extends Screen {
     private String statusLine() {
         Scanner.Job j = Scanner.currentJob();
         if (j != null) return switch (j) {
-            case SNIPE -> (Scanner.isFull() ? "§eVoll-Scan läuft … §8(Seite " : "§eScannt … §8(Seite ") + Math.max(1, Scanner.progress()) + ")";
+            case SNIPE -> "§eScannt … §8(Seite " + Math.max(1, Scanner.progress()) + ")";
             case MARKET -> "§eLiest Markt … §8(Seite " + Math.max(1, Scanner.progress()) + ")";
             case HISTORY -> Scanner.inHistory() ? "§eLiest Historie … §8(" + Scanner.progress() + " Seiten)" : "§eÖffnet Historie …";
         };
@@ -490,8 +491,9 @@ public class SniperScreen extends Screen {
         g.text(font, "§8Benutzt du Items, schließt der", x, y + SROW * 3 + 15, C_DARK);
         g.text(font, "§8Scan das AH vorher (kein Spam).", x, y + SROW * 3 + 26, C_DARK);
 
-        String[] right = {"Scan-Intervall", "Seiten (Schnell-Scan)", "Voll-Scan alle", "Erneut melden nach", "Extra-Pause/Seite"};
-        String[] rv = {Config.interval + " s", String.valueOf(Config.maxPages), Config.fullScanMinutes == 0 ? "aus" : Config.fullScanMinutes + " min",
+        String[] right = {"Scan-Intervall", "Seiten pro Scan", Config.maxPages > 0 ? "Voll-Scan alle" : "§8Voll-Scan alle", "Erneut melden nach", "Extra-Pause/Seite"};
+        String[] rv = {Config.interval + " s", Config.maxPages <= 0 ? "alle" : String.valueOf(Config.maxPages),
+                Config.maxPages <= 0 ? "–" : Config.fullScanMinutes == 0 ? "aus" : Config.fullScanMinutes + " min",
                 Config.remindMinutes + " min", Config.pageDelay == 0 ? "keine" : String.format(Locale.GERMANY, "%.1f s", Config.pageDelay)};
         int bx = stepBase(c2);
         for (int i = 0; i < right.length; i++) {

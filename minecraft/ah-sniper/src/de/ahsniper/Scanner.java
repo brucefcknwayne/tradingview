@@ -152,7 +152,7 @@ public final class Scanner {
     private static void start(Minecraft mc, Job j) {
         manual = requested != null;
         long nowMs = System.currentTimeMillis();
-        full = j == Job.SNIPE && (manual || (Config.fullScanMinutes > 0 && nowMs >= nextFullAt));
+        full = j == Job.SNIPE && (manual || Config.maxPages <= 0 || (Config.fullScanMinutes > 0 && nowMs >= nextFullAt));
         if (full) nextFullAt = nowMs + Math.max(1, Config.fullScanMinutes) * 60_000L;
         requested = null;
         job = j;
@@ -282,7 +282,7 @@ public final class Scanner {
                 scheduleClick(h);
                 return;
             }
-            int cap = job == Job.SNIPE && !full ? Config.maxPages : Config.marketPages;
+            int cap = job == Job.SNIPE && !full && Config.maxPages > 0 ? Config.maxPages : Config.marketPages;
             if (page >= cap) { finish(); return; }
         } else {
             for (Slot s : top) {
