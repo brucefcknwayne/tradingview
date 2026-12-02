@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "ahsniper",
-  "version": "3.1.0",
+  "version": "3.1.1",
   "name": "AH-Sniper",
   "description": "Scannt das Auktionshaus im Hintergrund und meldet Items aus deiner Watchlist, deren Sofortkaufpreis (SKP) bei oder unter deinem Zielpreis liegt. Kauft nichts automatisch. Befehl: /sniper",
   "environment": "client",

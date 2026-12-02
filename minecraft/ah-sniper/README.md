@@ -17,7 +17,7 @@ Clientseitige Mod für das GrieferGames-Auktionshaus. **Kauft nie automatisch.**
   Optional: `seiten` = N liest nur die ersten N Seiten, dazu alle `vollscan` Minuten alles.
 
 ## Installation
-`dist/ahsniper-3.1.0-26.3.jar` in den Mods-Ordner legen. Daten liegen in `.minecraft/ahsniper/`
+`dist/ahsniper-3.1.1-26.3.jar` in den Mods-Ordner legen. Daten liegen in `.minecraft/ahsniper/`
 (`config.txt`, `watchlist.txt`, `markt.txt`, `log.txt`, `dump-*.txt`).
 
 ## Bedienung

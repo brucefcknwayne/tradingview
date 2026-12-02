@@ -37,6 +37,8 @@ public final class Dump {
     private static int lastUpdate;
     private static int section;
     private static String lastSig;
+    /** Tick, seit dem kein Menü mehr offen ist (-1 = Menü offen). Dump endet erst nach 5 s ohne Menü. */
+    private static int closedAt = -1;
 
     public static void arm() {
         armed = true;
@@ -44,6 +46,15 @@ public final class Dump {
         pending = false;
         section = 0;
         lastSig = null;
+        closedAt = -1;
+    }
+
+    /** Zweites /sniper dump: sofort beenden. */
+    public static void stop() {
+        if (!armed) return;
+        armed = false;
+        if (file != null) AhSniper.msg("§aDump fertig: §f" + file.toAbsolutePath());
+        else AhSniper.msg("§7Lernmodus beendet (nichts aufgezeichnet).");
     }
 
     public static void onContainerUpdate(int id) {
@@ -55,6 +66,13 @@ public final class Dump {
     }
 
     static void tick() {
+        if (armed && file != null && closedAt >= 0 && AhSniper.ticks - closedAt > 100) {
+            if (pending) { pending = false; try { writePage(); } catch (Throwable ignored) { } }
+            armed = false;
+            AhSniper.msg("§aDump fertig: §f" + file.toAbsolutePath());
+            AhSniper.msg("§7Schick mir diese Datei – dann stelle ich alles exakt ein.");
+            return;
+        }
         if (!armed || !pending) return;
         if (AhSniper.ticks - lastUpdate < 10) return; // 0,5 s Ruhe abwarten, dann ist die Seite komplett
         pending = false;
@@ -64,11 +82,11 @@ public final class Dump {
     /** Fenster geht zu -> Dump fertig. */
     public static void onScreenChange(Screen old, Screen next) {
         if (!armed || file == null) return;
-        if (old instanceof AbstractContainerScreen<?> && !(next instanceof AbstractContainerScreen<?>)) {
+        // Server schließt bei "Zurück" oft kurz und öffnet neu -> erst nach 5 s ohne Menü beenden
+        if (next instanceof AbstractContainerScreen<?>) closedAt = -1;
+        else if (old instanceof AbstractContainerScreen<?>) {
             if (pending) { pending = false; try { writePage(); } catch (Throwable ignored) { } }
-            armed = false;
-            AhSniper.msg("§aDump fertig: §f" + file.toAbsolutePath());
-            AhSniper.msg("§7Schick mir diese Datei – dann stelle ich SKP-Erkennung und Seiten-Button exakt ein.");
+            closedAt = AhSniper.ticks;
         }
     }
 

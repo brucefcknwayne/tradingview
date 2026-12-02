@@ -146,8 +146,9 @@ public final class Commands {
     }
 
     private static void dump() {
+        if (Dump.armed) { Dump.stop(); return; }
         Dump.arm();
-        AhSniper.msg("§aLernmodus aktiv. §fÖffne jetzt §e/" + Config.command + "§f ganz normal, klick einmal auf §e'nächste Seite'§f und schließ das AH.");
+        AhSniper.msg("§aLernmodus aktiv. §fÖffne jetzt §e/" + Config.command + "§f ganz normal, klick dich durch die Menüs und schließ dann alles. §7(Ende: 5 s ohne Menü oder nochmal /sniper dump)");
         AhSniper.msg("§7Dabei wird nichts gekauft – nur mitgeschrieben. Datei landet in .minecraft/ahsniper/");
     }
 
