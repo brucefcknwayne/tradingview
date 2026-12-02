@@ -19,23 +19,34 @@ public final class Watchlist {
         public final boolean byId;
         public final String value;
         public double maxPrice;
+        /** Muss "Signiert von <signer>" haben (Datum/Code egal). null = Signierung egal. */
+        public String signer;
 
-        public Entry(boolean byId, String value, double maxPrice) {
+        public Entry(boolean byId, String value, double maxPrice) { this(byId, value, maxPrice, null); }
+
+        public Entry(boolean byId, String value, double maxPrice, String signer) {
             this.byId = byId;
             this.value = byId ? normId(value) : value.trim();
             this.maxPrice = maxPrice;
+            this.signer = signer == null || signer.isBlank() ? null : signer.trim();
         }
 
         public boolean matchesItem(Listing l) {
-            if (byId) return l.id.equalsIgnoreCase(value);
-            return l.name.toLowerCase(Locale.ROOT).contains(value.toLowerCase(Locale.ROOT));
+            boolean item = byId ? l.id.equalsIgnoreCase(value)
+                    : l.name.toLowerCase(Locale.ROOT).contains(value.toLowerCase(Locale.ROOT));
+            if (!item) return false;
+            // Signierer muss exakt gleich sein (Groß/Klein inklusive) – Datum und Code werden ignoriert
+            return signer == null || signer.equals(l.signer);
         }
 
         public String describe() {
-            return (byId ? "§bID §f" : "§dName §f") + value + " §7≤ §e" + AhSniper.fmt(maxPrice);
+            return (byId ? "§bID §f" : "§dName §f") + value + " §7≤ §e" + AhSniper.fmt(maxPrice)
+                    + (signer != null ? " §7signiert von §a" + signer : "");
         }
 
-        boolean sameTarget(Entry o) { return byId == o.byId && value.equalsIgnoreCase(o.value); }
+        boolean sameTarget(Entry o) {
+            return byId == o.byId && value.equalsIgnoreCase(o.value) && java.util.Objects.equals(signer, o.signer);
+        }
     }
 
     public static final List<Entry> entries = new ArrayList<>();
@@ -69,6 +80,18 @@ public final class Watchlist {
         return null;
     }
 
+    /** Für das Log: Item und Preis passen, aber die Signierung nicht. */
+    public static boolean priceOkWrongSigner(Listing l) {
+        if (l.price == null) return false;
+        for (Entry e : entries) {
+            if (e.signer == null || l.price > e.maxPrice) continue;
+            boolean item = e.byId ? l.id.equalsIgnoreCase(e.value)
+                    : l.name.toLowerCase(Locale.ROOT).contains(e.value.toLowerCase(Locale.ROOT));
+            if (item && !e.signer.equals(l.signer)) return true;
+        }
+        return false;
+    }
+
     private static Path file() { return AhSniper.dir.resolve("watchlist.txt"); }
 
     public static void load() {
@@ -78,12 +101,12 @@ public final class Watchlist {
             if (!Files.exists(f)) { save(); return; }
             for (String line : Files.readAllLines(f, StandardCharsets.UTF_8)) {
                 if (line.isBlank() || line.startsWith("#")) continue;
-                String[] p = line.split("\\|", 3);
+                String[] p = line.split("\\|", 4);
                 if (p.length < 3) continue;
                 try {
                     Double price = Price.parseNumber(p[0]);
                     if (price == null) continue;
-                    entries.add(new Entry(p[1].trim().equalsIgnoreCase("id"), p[2], price));
+                    entries.add(new Entry(p[1].trim().equalsIgnoreCase("id"), p[2], price, p.length > 3 ? p[3] : null));
                 } catch (Exception ex) { AhSniper.log("watchlist.txt: Zeile ignoriert: " + line); }
             }
         } catch (Exception e) { AhSniper.log("Watchlist laden fehlgeschlagen", e); }
@@ -95,10 +118,12 @@ public final class Watchlist {
             sb.append("# AH-Sniper Watchlist – eine Zeile pro Eintrag:\n");
             sb.append("#   zielpreis|id|minecraft:gold_ingot      (genau diese Item-ID)\n");
             sb.append("#   zielpreis|name|Goldbarren              (Anzeigename enthält den Text, Groß/klein egal)\n");
+            sb.append("#   zielpreis|name|Blumen-Suffix|AbgegriefftHD   (zusätzlich: muss von diesem Spieler signiert sein)\n");
             sb.append("# Treffer = Item passt UND Sofortkaufpreis <= zielpreis\n");
             for (Entry e : entries) {
                 sb.append(e.maxPrice == Math.rint(e.maxPrice) ? String.valueOf((long) e.maxPrice) : String.valueOf(e.maxPrice))
-                  .append('|').append(e.byId ? "id" : "name").append('|').append(e.value).append('\n');
+                  .append('|').append(e.byId ? "id" : "name").append('|').append(e.value)
+                  .append(e.signer != null ? "|" + e.signer : "").append('\n');
             }
             Files.writeString(file(), sb, StandardCharsets.UTF_8);
         } catch (Exception e) { AhSniper.log("Watchlist speichern fehlgeschlagen", e); }

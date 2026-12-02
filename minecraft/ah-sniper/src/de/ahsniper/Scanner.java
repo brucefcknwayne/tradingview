@@ -269,13 +269,16 @@ public final class Scanner {
         int hits = 0, fresh = 0;
         for (Listing l : items) {
             Watchlist.Entry e = Watchlist.hit(l);
-            if (e == null) continue;
+            if (e == null) {
+                if (Watchlist.priceOkWrongSigner(l)) AhSniper.log("Kein Treffer (andere/keine Signierung: " + l.signer + "): " + l.name + " SKP " + l.price);
+                continue;
+            }
             hits++;
             Long last = notified.get(l.key());
             if (last != null && now - last < remind && !wasManual) continue;
             notified.put(l.key(), now);
             fresh++;
-            AhSniper.msg("§a§lTREFFER §f" + (l.count > 1 ? l.count + "x " : "") + l.name + " §7für §e" + AhSniper.fmt(l.price)
+            AhSniper.msg("§a§lTREFFER §f" + (l.count > 1 ? l.count + "x " : "") + l.name + (l.signer != null ? " §7(sig. " + l.signer + ")" : "") + " §7für §e" + AhSniper.fmt(l.price)
                     + " §7(Ziel ≤ " + AhSniper.fmt(e.maxPrice) + ") §8Seite " + l.page);
             AhSniper.log("TREFFER " + l.name + " (" + l.id + ") SKP " + l.price + " Ziel " + e.maxPrice + " Seite " + l.page + " Slot " + l.slot);
         }

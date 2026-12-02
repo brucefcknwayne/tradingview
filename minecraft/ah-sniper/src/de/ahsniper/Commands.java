@@ -42,8 +42,8 @@ public final class Commands {
         AhSniper.chat("§7Meldet Items, deren §fSofortkaufpreis (SKP)§7 ≤ deinem Zielpreis ist. Kauft nie automatisch.");
         AhSniper.chat("§e/sniper an§7 | §e/sniper aus §7– Hintergrund-Scan ein/aus");
         AhSniper.chat("§e/sniper add <preis> <id oder name> §7– z. B. §f/sniper add 1500 gold_ingot");
-        AhSniper.chat("§e/sniper add <preis> hand §7– Item in deiner Hand");
-        AhSniper.chat("§7Oder: im AH §fShift+Klick§7 auf ein Item → Preis eintippen");
+        AhSniper.chat("§e/sniper add <preis> hand §7– Item in deiner Hand (Signierung wird übernommen)");
+        AhSniper.chat("§7Oder: im AH §fShift+Klick§7 auf ein Item → Preis eintippen. Signierte Items: nur gleicher Signierer.");
         AhSniper.chat("§e/sniper liste §7| §e/sniper del <nr> §7– Watchlist ansehen / löschen");
         AhSniper.chat("§e/sniper intervall <sek> §7– Scan-Abstand (min. " + Config.MIN_INTERVAL + ")");
         AhSniper.chat("§e/sniper scan §7– einmal sofort scannen (Test)");
@@ -72,9 +72,10 @@ public final class Commands {
             var player = Minecraft.getInstance().player;
             ItemStack st = player == null ? ItemStack.EMPTY : player.getMainHandItem();
             if (st.isEmpty()) { AhSniper.msg("§cDu hast nichts in der Hand."); return; }
+            String sig = Listing.signer(Listing.loreLines(st));
             e = st.getCustomName() != null
-                    ? new Watchlist.Entry(false, AhSniper.plain(st.getHoverName()), price)
-                    : new Watchlist.Entry(true, AhSniper.itemId(st), price);
+                    ? new Watchlist.Entry(false, AhSniper.plain(st.getHoverName()), price, sig)
+                    : new Watchlist.Entry(true, AhSniper.itemId(st), price, sig);
         } else if (rest.toLowerCase().startsWith("name:")) {
             e = new Watchlist.Entry(false, rest.substring(5), price);
         } else if (rest.toLowerCase().startsWith("id:")) {

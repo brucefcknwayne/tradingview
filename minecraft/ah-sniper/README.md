@@ -5,7 +5,7 @@ deren **Sofortkaufpreis (SKP)** bei oder unter dem Zielpreis liegt. Der Auktions
 **Kauft nie automatisch.** Die Meldung ist eine lokale Chatzeile mit Level-up-Sound, rein clientseitig.
 
 ## Installation
-`dist/ahsniper-1.0.0-26.3.jar` in den Mods-Ordner legen. Daten liegen in `.minecraft/ahsniper/`
+`dist/ahsniper-1.1.0-26.3.jar` in den Mods-Ordner legen. Daten liegen in `.minecraft/ahsniper/`
 (`config.txt`, `watchlist.txt`, `log.txt`, `dump-*.txt`).
 
 ## Bedienung
@@ -15,7 +15,7 @@ deren **Sofortkaufpreis (SKP)** bei oder unter dem Zielpreis liegt. Der Auktions
 | `/sniper add 1500 gold_ingot` | Item-ID, SKP ≤ 1500 |
 | `/sniper add 2k Goldbarren` | Anzeigename enthält „Goldbarren“ |
 | `/sniper add 1500 hand` | Item in der Hand |
-| **Shift+Klick im AH** | öffnet das Sniper-Fenster: Zielpreis eintippen, Enter. Der Klick geht nicht an den Server |
+| **Shift+Klick im AH** | öffnet das Sniper-Fenster: Zielpreis eintippen, Enter. Der Klick geht nicht an den Server. Ist das Item signiert („Signiert von X“), muss das gesnipte Item vom **selben Spieler** signiert sein (Datum/Code egal, im Fenster abschaltbar) |
 | `/sniper liste` / `/sniper del <nr>` | Watchlist |
 | `/sniper intervall <sek>` | Scan-Abstand, mindestens 10 s, Standard 15 s |
 | `/sniper scan` | einmal sofort scannen (Test) |
@@ -24,6 +24,11 @@ deren **Sofortkaufpreis (SKP)** bei oder unter dem Zielpreis liegt. Der Auktions
 
 Einstellungen (`config.txt`): `befehl`, `titel` (Regex für den AH-Fenstertitel), `skp` (Regex für die SKP-Zeile,
 Gruppe 1 = Zahl), `weiter` (Slot des „Nächste Seite“-Buttons oder `auto`), `weitername`, `seiten`, `shift`, `erinnern`.
+
+## Signierte Items
+Watchlist-Zeile `2000000|name|Blumen-Suffix|AbgegriefftHD` bedeutet: Der Name enthält „Blumen-Suffix“, SKP ≤ 2.000.000
+**und** „Signiert von AbgegriefftHD“. Der Name muss exakt gleich sein, also keine Doppelgänger-Buchstaben und kein
+anderer Spieler. Datum und Code werden ignoriert. Abgelehnte Angebote stehen in `log.txt`.
 
 ## Funktionsweise des Silent Scans
 1. Alle *intervall* Sekunden wird `/ah` an den Server geschickt, aber nur, wenn gerade kein Menü/Chat offen ist.
