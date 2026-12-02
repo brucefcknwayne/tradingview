@@ -411,7 +411,8 @@ public class SniperScreen extends Screen {
             g.text(font, trim(name, w - 290 - badgeW), x + 29 + badgeW, ry + 4, e.enabled ? C_TEXT : C_DARK);
             Market.Stats st = Market.statsFor(e);
             String sub = (e.signer != null ? "§asig. " + e.signer + "  " : "")
-                    + "§7Richtw. §f" + (st.guide != null ? Market.shortMoney(st.guide) : "–")
+                    + "§7Min §a" + (st.cheapest != null ? Market.shortMoney(st.cheapest) : "–")
+                    + "  §7Richtw. §f" + (st.guide != null ? Market.shortMoney(st.guide) : "–")
                     + "  §7Ø §f" + (st.avg != null ? Market.shortMoney(st.avg) : "–")
                     + (e.enabled ? "" : "  §8(pausiert)");
             g.text(font, trim(sub, w - 230), x + 25, ry + 13, C_GRAY);
@@ -468,13 +469,15 @@ public class SniperScreen extends Screen {
             int ry = top + i * ROW_H;
             rowBg(g, mx, my, x, ry, w, i, st.avg != null ? C_GREEN : C_ACCENT_DIM);
             g.item(icon(p[0]), x + 5, ry + 3);
-            g.text(font, trim(p.length > 1 ? p[1] : k, w - 250), x + 25, ry + 4, C_TEXT);
+            g.text(font, trim(p.length > 1 ? p[1] : k, w - 275), x + 25, ry + 4, C_TEXT);
             g.text(font, p.length > 2 ? "§a" + p[2].replace("sig:", "sig. ") : "§8" + p[0].replace("minecraft:", ""), x + 25, ry + 13, C_GRAY);
-            int cx = x + w - 210;
-            g.text(font, "§7Richtwert", cx, ry + 4, C_GRAY);
-            g.text(font, st.guide != null ? Market.shortMoney(st.guide) + (st.guideOld ? " §8alt" : "") : "–", cx, ry + 13, C_GOLD);
-            g.text(font, "§7Ø verkauft", cx + 105, ry + 4, C_GRAY);
-            g.text(font, st.avg != null ? Market.shortMoney(st.avg) + " §8" + st.sales + "×" : "–", cx + 105, ry + 13, C_GREEN);
+            int cx = x + w - 240;
+            g.text(font, "§7Günstigst", cx, ry + 4, C_GRAY);
+            g.text(font, st.cheapest != null ? Market.shortMoney(st.cheapest) : "–", cx, ry + 13, C_TEXT);
+            g.text(font, "§7Richtwert", cx + 80, ry + 4, C_GRAY);
+            g.text(font, st.guide != null ? Market.shortMoney(st.guide) + (st.guideOld ? " §8alt" : "") : "–", cx + 80, ry + 13, C_GOLD);
+            g.text(font, "§7Ø verkauft", cx + 160, ry + 4, C_GRAY);
+            g.text(font, st.avg != null ? Market.shortMoney(st.avg) + " §8" + st.sales + "×" : "–", cx + 160, ry + 13, C_GREEN);
         }
         scrollbar(g, items.size(), rows);
     }

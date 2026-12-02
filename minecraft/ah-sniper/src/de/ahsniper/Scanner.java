@@ -388,6 +388,9 @@ public final class Scanner {
 
     private static void finish(String reason) {
         lastEndReason = reason;
+        boolean completeAh = phase == Phase.AH && job != Job.HISTORY && (job == Job.MARKET || full)
+                && (reason.startsWith("letzte Seite") || reason.startsWith("Seite wiederholt"));
+        if (completeAh) Market.completeScan(startMs);
         AhSniper.log("Scan (" + job + ") beendet nach " + totalPages + " Seite(n): " + reason);
         lastDurationMs = System.currentTimeMillis() - startMs;
         closeContainer();

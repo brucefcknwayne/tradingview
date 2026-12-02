@@ -135,6 +135,7 @@ public final class Commands {
             Market.Stats s = Market.stats(k);
             String[] parts = k.split("\\|");
             AhSniper.chat("§6" + (parts.length > 1 ? parts[1] : k) + (parts.length > 2 ? " §7(" + parts[2].replace("sig:", "sig. ") + ")" : ""));
+            AhSniper.chat("  §7Günstigstes Angebot: " + (s.cheapest != null ? "§a" + Market.money(s.cheapest) + "§7/Stk" + (s.cheapestNow ? "" : " §8(letzte 24 h)") : "§8–"));
             AhSniper.chat("  §7Richtwert: " + (s.guide != null ? "§e" + Market.money(s.guide) + "§7/Stk §8(" + s.offers + " Angebote" + (s.guideOld ? ", älter" : "") + ")" : "§8–"));
             AhSniper.chat("  §7Ø verkauft: " + (s.avg != null ? "§e" + Market.money(s.avg) + "§7/Stk §8(" + s.sales + "×, " + Market.money(s.min) + " – " + Market.money(s.max) + ")" : "§8–"));
             for (var sale : s.recent) AhSniper.chat("  §8" + Market.date(sale.time) + "  §f" + sale.count + "x §7für §e" + Market.money(sale.perPiece * sale.count));

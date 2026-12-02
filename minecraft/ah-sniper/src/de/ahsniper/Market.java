@@ -43,6 +43,8 @@ public final class Market {
     }
     public static final class Stats {
         public Double guide; public int offers; public boolean guideOld;
+        /** Günstigstes Angebot (pro Stück). cheapestNow = aus dem letzten kompletten Scan, also sicher noch im AH. */
+        public Double cheapest; public boolean cheapestNow;
         public Double avg; public int sales; public Double min, max;
         public final List<Sale> recent = new ArrayList<>();
     }
@@ -100,6 +102,11 @@ public final class Market {
         long now = System.currentTimeMillis();
         return best > 0 && best <= now + DAY ? best : now;
     }
+
+    /** Start des letzten Scans, der ALLE AH-Seiten gelesen hat – was dort gesehen wurde, ist aktuell im AH. */
+    private static long lastCompleteScanStart;
+
+    public static void completeScan(long startMs) { lastCompleteScanStart = startMs; cache.clear(); }
 
     private static void changed() { cache.clear(); allItemsCache = null; dirty = true; }
 
@@ -180,11 +187,15 @@ public final class Market {
     private static Stats compute(java.util.function.Predicate<String> match) {
         Stats st = new Stats();
         long now = System.currentTimeMillis();
-        List<Double> fresh = new ArrayList<>(), old = new ArrayList<>();
+        List<Double> fresh = new ArrayList<>(), old = new ArrayList<>(), current = new ArrayList<>();
+        boolean haveComplete = lastCompleteScanStart > 0 && now - lastCompleteScanStart < 2 * HOUR;
         for (Offer o : offers.values()) {
             if (!match.test(o.item)) continue;
             if (now - o.last <= OFFER_FRESH) fresh.add(o.perPiece); else old.add(o.perPiece);
+            if (haveComplete && o.last >= lastCompleteScanStart) current.add(o.perPiece);
         }
+        if (!current.isEmpty()) { st.cheapest = Collections.min(current); st.cheapestNow = true; }
+        else if (!haveComplete && !fresh.isEmpty()) st.cheapest = Collections.min(fresh);
         if (!fresh.isEmpty()) { st.guide = median(fresh); st.offers = fresh.size(); }
         else if (!old.isEmpty()) { st.guide = median(old); st.offers = old.size(); st.guideOld = true; }
 
@@ -273,6 +284,8 @@ public final class Market {
         if (!Config.tooltip || st.isEmpty()) return out;
         Stats s = stats(Listing.itemKey(st));
         int n = st.getCount();
+        if (s.cheapest != null) out.add("§6Günstigstes Angebot: §e" + money(s.cheapest * n) + (n > 1 ? " §7(" + money(s.cheapest) + "/Stk)" : "")
+                + (s.cheapestNow ? "" : " §8(letzte 24 h)"));
         if (s.guide != null) out.add("§6AH-Richtwert: §e" + money(s.guide * n) + (n > 1 ? " §7(" + money(s.guide) + "/Stk)" : "")
                 + " §8" + s.offers + " Angebot" + (s.offers == 1 ? "" : "e") + (s.guideOld ? ", älter" : ""));
         if (s.avg != null) out.add("§6Ø verkauft: §e" + money(s.avg * n) + (n > 1 ? " §7(" + money(s.avg) + "/Stk)" : "")
