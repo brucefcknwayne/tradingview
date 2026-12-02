@@ -41,7 +41,7 @@ public class SniperScreen extends Screen {
     // ---------- Widget-Stile
     private static final int S_BTN = 0, S_GREEN = 1, S_GOLD = 2, S_TAB = 3, S_ICON = 4, S_TOGGLE = 5, S_PILL = 6, S_ROW = 7, S_AREA = 8;
 
-    private enum Tab { AH("Auktionshaus"), WATCH("Watchlist"), HITS("Treffer"), PRICES("Preise"), SETTINGS("Einstellungen");
+    private enum Tab { AH("Auktionshaus"), BIDS("Meine Gebote"), WATCH("Watchlist"), HITS("Treffer"), PRICES("Preise"), SETTINGS("Einstellungen");
         final String label; Tab(String l) { label = l; } }
 
     private static Tab tab = Tab.WATCH;
@@ -166,7 +166,7 @@ public class SniperScreen extends Screen {
     private int contentBottom() { return py() + ph() - 20; }
     private int listTop() {
         return switch (tab) {
-            case AH -> contentTop() + 24;
+            case AH, BIDS -> contentTop() + 24;
             case WATCH -> contentTop() + (adding ? 46 : 24);
             case HITS -> contentTop() + 24;
             case PRICES -> contentTop() + 46;
@@ -185,6 +185,7 @@ public class SniperScreen extends Screen {
     private int listSize() {
         return switch (tab) {
             case AH -> ahItems().size();
+            case BIDS -> bidItems().size();
             case WATCH -> Watchlist.entries.size();
             case HITS -> Scanner.hits.size();
             case PRICES -> priceItems().size();
@@ -221,6 +222,7 @@ public class SniperScreen extends Screen {
         int cx = x + 10, cw = w - 20, ct = contentTop();
         switch (tab) {
             case AH -> initAh(cx, cw, ct);
+            case BIDS -> initBids(cx, cw, ct);
             case WATCH -> initWatch(cx, cw, ct);
             case HITS -> {
                 int bx = cx;
@@ -362,6 +364,7 @@ public class SniperScreen extends Screen {
 
         switch (tab) {
             case AH -> drawAh(g, mx, my);
+            case BIDS -> drawBids(g, mx, my);
             case WATCH -> drawWatch(g, mx, my);
             case HITS -> drawHits(g, mx, my);
             case PRICES -> drawPrices(g, mx, my);
@@ -370,6 +373,9 @@ public class SniperScreen extends Screen {
 
         g.fill(x, y + h - 18, x + w, y + h - 17, 0x30FFFFFF);
         String foot = "§7Daten: §f" + Market.offerCount() + "§7 Angebote · §f" + Market.saleCount() + "§7 Verkäufe";
+        if (tab == Tab.BIDS) foot = Bids.bids.isEmpty() ? "§7Noch nicht gelesen – \"Aktualisieren\" liest \"Meine beobachteten Auktionen\"."
+                : "§a" + Bids.count(Bids.Status.LEADING) + "§7 führend · §c" + Bids.count(Bids.Status.OUTBID) + "§7 überboten · §e"
+                  + Bids.count(Bids.Status.WON) + "§7 gewonnen · §8" + Bids.count(Bids.Status.LOST) + "§7 verloren · Stand vor §f" + ago(Bids.updatedAt);
         if (tab == Tab.AH) foot = Scanner.ahListings.isEmpty() ? "§7Noch kein kompletter Scan – \"Aktualisieren\" liest alle Seiten."
                 : "§f" + ahItems().size() + "§7 von §f" + Scanner.ahListings.size() + "§7 Angeboten · Stand vor §f" + ago(Scanner.ahListingsAt)
                   + (Scanner.gotoStatus.isEmpty() ? "" : " §8· §e" + Scanner.gotoStatus);
@@ -395,6 +401,7 @@ public class SniperScreen extends Screen {
             case MARKET -> "§eLiest Markt … §8(Seite " + Math.max(1, Scanner.progress()) + ")";
             case HISTORY -> Scanner.inHistory() ? "§eLiest Historie … §8(" + Scanner.progress() + " Seiten)" : "§eÖffnet Historie …";
             case GOTO -> "§eSucht das Angebot … §8(Seite " + Math.max(1, Scanner.progress()) + ")";
+            case BIDS -> "§eLiest deine Gebote … §8(Seite " + Math.max(1, Scanner.progress()) + ")";
         };
         if (!Config.active) return "§7Hintergrund-Scan ist aus";
         if (!Hooks.scanOk()) return "§cScan nicht verfügbar (Hook fehlt)";
@@ -409,6 +416,64 @@ public class SniperScreen extends Screen {
         g.fill(x, ry, x + 2, ry + ROW_H - 2, stripe);
     }
 
+
+
+    // ================================================================== Meine Gebote
+
+    private static final String[] BID_FILTERS = {"Alle", "Laufend", "Gewonnen", "Verloren"};
+    private static int bidFilter = 0;
+
+    private List<Bids.Bid> bidItems() {
+        return Bids.list(null, bidFilter == 1, bidFilter == 2, bidFilter == 3);
+    }
+
+    private void initBids(int x, int w, int y) {
+        int bx = x;
+        bx += flat(bx, y, textW("Zeigen: Gewonnen"), 16, () -> "Zeigen: " + BID_FILTERS[bidFilter], S_BTN, null, "Klick: Filter wechseln",
+                () -> { bidFilter = (bidFilter + 1) % BID_FILTERS.length; scroll = 0; }).getWidth() + 4;
+        btn(bx, y, "Aktualisieren", S_GREEN, () -> { Commands.start(Scanner.Job.BIDS); flash("§7Lese deine Gebote …"); });
+    }
+
+    private void drawBids(GuiGraphicsExtractor g, int mx, int my) {
+        int x = px() + 10, w = pw() - 20, y = contentTop();
+        int tipX = x + textW("Zeigen: Gewonnen") + 4 + textW("Aktualisieren") + 10;
+        g.text(font, trim("§8Quelle: \"Meine beobachteten Auktionen\" im /ah", x + w - tipX), tipX, y + 5, C_DARK);
+        List<Bids.Bid> items = bidItems();
+        int top = listTop();
+        if (items.isEmpty()) {
+            emptyState(g, top, Bids.bids.isEmpty() ? "Noch keine Gebote geladen" : "Keine Gebote in diesem Filter",
+                    "\"Aktualisieren\" liest deine Gebote (laufend, gewonnen, verloren).");
+            return;
+        }
+        int rows = visibleRows();
+        Bids.Bid hovered = null;
+        for (int i = 0; i < rows && scroll + i < items.size(); i++) {
+            Bids.Bid b = items.get(scroll + i);
+            int ry = top + i * ROW_H;
+            rowBg(g, mx, my, x, ry, w, i, b.status.color);
+            if (mx >= x && mx < x + w && my >= ry && my < ry + ROW_H - 2) hovered = b;
+            g.item(b.stack, x + 5, ry + 3);
+            g.itemDecorations(font, b.stack, x + 5, ry + 3, null);
+            g.text(font, trim(b.name, w - 330), x + 25, ry + 4, C_TEXT);
+            g.text(font, trim("§8von " + (b.creator != null ? b.creator : "?"), w - 330), x + 25, ry + 13, C_GRAY);
+
+            int sx = x + w - 300;
+            g.text(font, b.status.label, sx, ry + 4, b.status.color);
+
+            int px = x + w - 190;
+            boolean ended = !b.status.running();
+            Double shown = ended ? b.sold : b.price;
+            g.text(font, ended ? "§7Verkauft für" : "§7Aktuelles Gebot", px, ry + 4, C_GRAY);
+            g.text(font, shown != null ? Market.money(shown) : "–", px, ry + 13, C_GOLD);
+            int lx = x + w - 100;
+            g.text(font, "§7Dein Limit", lx, ry + 4, C_GRAY);
+            g.text(font, b.limit != null ? Market.shortMoney(b.limit) : "–", lx, ry + 13, C_TEXT);
+            String when = ended ? (b.endDate != null ? "§8" + b.endDate : "") : "§7endet in §f" + duration(b.remainingNow());
+            g.text(font, when, sx, ry + 13, C_GRAY);
+        }
+        scrollbar(g, items.size(), rows);
+        if (hovered != null) g.setTooltipForNextFrame(font, hovered.stack, mx, my);
+    }
 
     // ================================================================== Auktionshaus-Ansicht
 
@@ -767,7 +832,7 @@ public class SniperScreen extends Screen {
     @Override
     public void tick() {
         super.tick();
-        String sig = tab + "|" + Watchlist.entries.size() + "|" + Scanner.hits.size() + "|" + Market.offerCount() + "|" + Market.saleCount() + "|" + Scanner.ahVersion;
+        String sig = tab + "|" + Watchlist.entries.size() + "|" + Scanner.hits.size() + "|" + Market.offerCount() + "|" + Market.saleCount() + "|" + Scanner.ahVersion + "|" + Bids.version;
         if (!sig.equals(lastSig)) {
             boolean typing = getFocused() instanceof EditBox;
             if (!typing || lastSig.isEmpty()) needRebuild = true;

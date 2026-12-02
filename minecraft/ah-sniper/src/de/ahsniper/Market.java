@@ -136,6 +136,10 @@ public final class Market {
         Screen s = mc.gui.screen();
         if (p == null || !(s instanceof AbstractContainerScreen<?>)) return;
         String title = AhSniper.plain(s.getTitle());
+        if (title.toLowerCase(Locale.ROOT).contains("beobachtet")) {      // "Meine beobachteten Auktionen" -> Gebote
+            for (Slot slot : Scanner.topSlots(p.containerMenu, p)) if (slot.hasItem()) Bids.observe(slot.getItem());
+            return;
+        }
         boolean history = Config.isHistoryTitle(title);
         if (!history && !Config.isAhTitle(title)) return;
         for (Slot slot : Scanner.topSlots(p.containerMenu, p)) {

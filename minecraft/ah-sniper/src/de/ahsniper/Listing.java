@@ -30,7 +30,7 @@ public final class Listing {
     /** Wann gesehen (für die Restzeit). */
     public final long seenAt;
 
-    private static final Pattern BID = Pattern.compile("(?i)gebot\\s*:?\\D{0,15}?(\\d[\\d.,]*(?:\\s*(?:mrd|mio|tsd|k|m)(?![a-z]))?)");
+    private static final Pattern BID = Pattern.compile("(?i)aktuelles\\s+gebot\\s*:?\\D{0,15}?(\\d[\\d.,]*(?:\\s*(?:mrd|mio|tsd|k|m)(?![a-z]))?)");
     private static final Pattern IS_AUCTION = Pattern.compile("(?i)(aktuelles\\s+gebot|sofort\\s*kauf|verbleibende\\s+zeit)");
 
     private static final Pattern TIME_PART = Pattern.compile("(?i)(\\d+)\\s*(tag|tage|std|stunde|stunden|min|minute|minuten|sek|sekunde|sekunden)\\b");

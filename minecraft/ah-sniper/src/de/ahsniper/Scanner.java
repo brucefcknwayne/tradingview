@@ -28,9 +28,9 @@ import java.util.*;
 public final class Scanner {
     private Scanner() { }
 
-    public enum Job { SNIPE, MARKET, HISTORY, GOTO }
+    public enum Job { SNIPE, MARKET, HISTORY, GOTO, BIDS }
     enum State { IDLE, WAIT_OPEN, WAIT_PAGE, SETTLE, WAIT_CLICK }
-    enum Phase { AH, HISTORY, DETAIL }
+    enum Phase { AH, HISTORY, DETAIL, WATCH }
 
     /** Ruhe nach dem letzten Slot-Paket, bevor eine Seite gelesen wird (2 Ticks = 0,1 s). */
     private static final int SETTLE_TICKS = 3;
@@ -71,6 +71,9 @@ public final class Scanner {
     /** GOTO: gesuchtes Angebot + vermutete Seite. */
     private static String gotoIdentity;
     private static int gotoPage, gotoSlot = -1;
+    /** BIDS: 0 = erste Ansicht, 1 = nach Umschalten "beendete anzeigen/ausblenden". */
+    private static int watchPass;
+    private static int bidEntries;
     private static net.minecraft.network.chat.Component lastTitle = net.minecraft.network.chat.Component.literal("Auktionshaus");
     public static String gotoStatus = "";
     private static String lastTitleWarn;
@@ -219,7 +222,7 @@ public final class Scanner {
         startTick = AhSniper.ticks;
         startMs = System.currentTimeMillis();
         containerId = -1;
-        page = 0; totalPages = 0; historyEntries = 0; newSales = 0;
+        page = 0; totalPages = 0; historyEntries = 0; newSales = 0; watchPass = 0; bidEntries = 0;
         lastSig = null;
         seenSigs.clear();
         found.clear();
@@ -231,6 +234,7 @@ public final class Scanner {
             case MARKET -> "§7Lese alle AH-Seiten für den Richtwert … §8(nichts anklicken, bis es fertig ist)";
             case HISTORY -> "§7Lese die Auktionshistorie … §8(nichts anklicken, bis es fertig ist)";
             case GOTO -> "§7Suche das Angebot im AH …";
+            case BIDS -> "§7Lese deine Gebote … §8(nichts anklicken, bis es fertig ist)";
         });
         mc.getConnection().sendCommand(Config.command);
     }
@@ -258,7 +262,8 @@ public final class Scanner {
             }
             return false;
         }
-        boolean ourHistoryClick = (job == Job.HISTORY && phase == Phase.HISTORY) || (job == Job.GOTO && phase == Phase.DETAIL);
+        boolean ourHistoryClick = (job == Job.HISTORY && phase == Phase.HISTORY) || (job == Job.GOTO && phase == Phase.DETAIL)
+                || (job == Job.BIDS && phase == Phase.WATCH);
         if (ourHistoryClick && !Config.isHistoryTitle(title)) AhSniper.log("Historie-Fenster heißt: '" + title + "'");
         if (!ourHistoryClick && !Config.isAhTitle(title) && !Config.isHistoryTitle(title)) {
             p.connection.send(new ServerboundContainerClosePacket(pkt.getContainerId()));
@@ -322,7 +327,8 @@ public final class Scanner {
         if (seenSigs.contains(sg)) { finish("Seite wiederholt sich (Ende)"); return; }
         // Button für den nächsten Schritt evtl. noch nicht geladen -> kurz warten statt aufzuhören
         boolean needHistoryBtn = phase == Phase.AH && job == Job.HISTORY;
-        int nextBtn = needHistoryBtn ? findHistoryButton(top) : findNextButton(top);
+        boolean needWatchBtn = phase == Phase.AH && job == Job.BIDS;
+        int nextBtn = needHistoryBtn ? findHistoryButton(top) : needWatchBtn ? findButton(top, WATCH_BTN) : findNextButton(top);
         if (nextBtn < 0 && buttonWaits < MAX_BUTTON_WAITS) {
             buttonWaits++;
             lastUpdateTick = AhSniper.ticks;
@@ -353,6 +359,14 @@ public final class Scanner {
             }
             AhSniper.log("Scan (" + job + ") Seite " + page + ": " + priced + " Angebote mit SKP");
 
+            if (job == Job.BIDS) {
+                if (nextBtn < 0) { AhSniper.msg("§cButton \"Meine beobachteten Auktionen\" nicht gefunden."); finish("Beobachtet-Button fehlt"); return; }
+                phase = Phase.WATCH;
+                page = 0;
+                seenSigs.clear();
+                scheduleClick(nextBtn);
+                return;
+            }
             if (job == Job.HISTORY) {
                 int h = nextBtn;
                 if (h < 0) {
@@ -370,6 +384,33 @@ public final class Scanner {
             if (job == Job.GOTO) gotoStatus = "Suche … Seite " + page;
             int cap = job == Job.SNIPE && !full && Config.maxPages > 0 ? Config.maxPages : Config.marketPages;
             if (page >= cap) { finish("Seitenlimit " + cap); return; }
+        } else if (phase == Phase.WATCH) {
+            for (Slot s : top) {
+                if (!s.hasItem() || lastRow(top).contains(s)) continue;
+                int before = Bids.version;
+                Bids.observe(s.getItem());
+                if (Bids.version != before) bidEntries++;
+            }
+            AhSniper.log("Gebote: Ansicht " + (watchPass + 1) + " Seite " + page + " gelesen");
+            if (nextBtn < 0 || page >= Config.historyPages) {
+                // Ende dieser Ansicht -> einmal "Beendete Auktionen anzeigen/ausblenden" umschalten, dann die andere Ansicht lesen
+                int toggle = findButton(top, TOGGLE_BTN);
+                if (toggle >= 0) {
+                    if (watchPass == 0) {
+                        watchPass = 1; page = 0; seenSigs.clear();
+                        scheduleClick(toggle);
+                    } else {
+                        // Schalter zurückstellen, damit dein /ah so bleibt wie vorher
+                        mc.gameMode.handleContainerInput(containerId, toggle, 0, ContainerInput.PICKUP, p);
+                        finish("Gebote gelesen");
+                    }
+                    return;
+                }
+                finish("Gebote gelesen");
+                return;
+            }
+            scheduleClick(nextBtn);
+            return;
         } else {
             for (Slot s : top) {
                 ItemStack st = s.getItem();
@@ -418,6 +459,17 @@ public final class Scanner {
     public static List<Slot> lastRow(List<Slot> top) {
         if (top.size() < 9) return top;
         return top.subList(top.size() - 9, top.size());
+    }
+
+    private static final java.util.regex.Pattern WATCH_BTN = java.util.regex.Pattern.compile("(?i)beobachtet");
+    private static final java.util.regex.Pattern TOGGLE_BTN = java.util.regex.Pattern.compile("(?i)beendete\\s+auktionen");
+
+    /** Button in der untersten Reihe nach Namen. */
+    public static int findButton(List<Slot> top, java.util.regex.Pattern name) {
+        for (Slot s : lastRow(top)) {
+            if (s.hasItem() && name.matcher(AhSniper.plain(s.getItem().getHoverName())).find()) return s.index;
+        }
+        return -1;
     }
 
     /** @return Slot-Index des Historie-Buttons oder -1. */
@@ -476,6 +528,8 @@ public final class Scanner {
         if (j != Job.GOTO) evaluate(items, pages, wasManual && j == Job.SNIPE);
         if (j == Job.MARKET && wasManual)
             AhSniper.msg("§aMarkt gelesen: §f" + pages + "§7 Seite(n), §f" + items.size() + "§7 Angebote mit SKP. §8(" + Market.offerCount() + " Angebote gespeichert)");
+        if (j == Job.BIDS) AhSniper.msg("§aGebote aktualisiert: §f" + Bids.count(Bids.Status.LEADING) + "§7 führend, §f"
+                + Bids.count(Bids.Status.OUTBID) + "§7 überboten, §f" + Bids.count(Bids.Status.WON) + "§7 gewonnen, §f" + Bids.count(Bids.Status.LOST) + "§7 verloren.");
         if (j == Job.HISTORY) {
             if (ph == Phase.HISTORY) AhSniper.msg("§aHistorie gelesen: §f" + entries + "§7 Einträge, davon §f" + fresh + "§7 neu. §8(" + Market.saleCount() + " Verkäufe gespeichert)");
             if (ph == Phase.HISTORY && entries == 0) AhSniper.msg("§eKeine Verkaufspreise erkannt – bitte /sniper dump in der Historie machen und mir schicken.");
