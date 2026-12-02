@@ -16,11 +16,13 @@ public final class Commands {
         String[] p = command.trim().split("\\s+");
         if (p.length == 0) return false;
         String root = p[0].toLowerCase();
+        if (root.equals("bah")) { AhSniper.openLater = new SniperScreen(true); return true; }   // "Better AH"
         if (!root.equals("sniper") && !root.equals("ahs")) return false;
         if (p.length == 1) { AhSniper.openLater = new SniperScreen(); return true; }
         String sub = p[1].toLowerCase();
         switch (sub) {
             case "menu", "menü", "gui" -> AhSniper.openLater = new SniperScreen();
+            case "ah", "auktionshaus" -> AhSniper.openLater = new SniperScreen(true);
             case "historie", "history" -> start(Scanner.Job.HISTORY);
             case "markt", "market" -> start(Scanner.Job.MARKET);
             case "preis", "price", "wert" -> preis(p);
@@ -46,6 +48,7 @@ public final class Commands {
     private static void hilfe() {
         AhSniper.chat("§6===== AH-Sniper =====");
         AhSniper.chat("§e/sniper §7– Menü öffnen (alles per Klick)");
+        AhSniper.chat("§e/bah §7oder §e/sniper ah §7– Better AH: alle Angebote, suchen, sortieren");
         AhSniper.chat("§7Meldet Items, deren §fSofortkaufpreis (SKP)§7 ≤ deinem Zielpreis ist. Kauft nie automatisch.");
         AhSniper.chat("§e/sniper an§7 | §e/sniper aus §7– Hintergrund-Scan ein/aus");
         AhSniper.chat("§e/sniper add <preis> <id oder name> §7– z. B. §f/sniper add 1500 gold_ingot");

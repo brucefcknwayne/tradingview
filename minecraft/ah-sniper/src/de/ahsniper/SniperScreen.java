@@ -41,7 +41,7 @@ public class SniperScreen extends Screen {
     // ---------- Widget-Stile
     private static final int S_BTN = 0, S_GREEN = 1, S_GOLD = 2, S_TAB = 3, S_ICON = 4, S_TOGGLE = 5, S_PILL = 6, S_ROW = 7, S_AREA = 8;
 
-    private enum Tab { WATCH("Watchlist"), HITS("Treffer"), PRICES("Preise"), SETTINGS("Einstellungen");
+    private enum Tab { AH("Auktionshaus"), WATCH("Watchlist"), HITS("Treffer"), PRICES("Preise"), SETTINGS("Einstellungen");
         final String label; Tab(String l) { label = l; } }
 
     private static Tab tab = Tab.WATCH;
@@ -62,6 +62,12 @@ public class SniperScreen extends Screen {
 
     public SniperScreen() {
         super(Component.literal("AH-Sniper"));
+    }
+
+    /** @param openAh direkt die AH-Ansicht öffnen */
+    public SniperScreen(boolean openAh) {
+        this();
+        if (openAh) tab = Tab.AH;
     }
 
     // ================================================================== Widget
@@ -152,14 +158,15 @@ public class SniperScreen extends Screen {
 
     // ================================================================== Layout
 
-    private int pw() { return Math.min(width - 16, 440); }
-    private int ph() { return Math.min(height - 16, 270); }
+    private int pw() { return Math.min(width - 16, 520); }
+    private int ph() { return Math.min(height - 16, 300); }
     private int px() { return (width - pw()) / 2; }
     private int py() { return (height - ph()) / 2; }
     private int contentTop() { return py() + 50; }
     private int contentBottom() { return py() + ph() - 20; }
     private int listTop() {
         return switch (tab) {
+            case AH -> contentTop() + 24;
             case WATCH -> contentTop() + (adding ? 46 : 24);
             case HITS -> contentTop() + 24;
             case PRICES -> contentTop() + 46;
@@ -177,6 +184,7 @@ public class SniperScreen extends Screen {
 
     private int listSize() {
         return switch (tab) {
+            case AH -> ahItems().size();
             case WATCH -> Watchlist.entries.size();
             case HITS -> Scanner.hits.size();
             case PRICES -> priceItems().size();
@@ -186,9 +194,9 @@ public class SniperScreen extends Screen {
 
     @Override
     protected void init() {
-        String focus = getFocused() == searchBox && searchBox != null ? "search" : getFocused() == addNameBox && addNameBox != null ? "addName"
+        String focus = getFocused() == ahSearchBox && ahSearchBox != null ? "ahSearch" : getFocused() == searchBox && searchBox != null ? "search" : getFocused() == addNameBox && addNameBox != null ? "addName"
                 : getFocused() == addPriceBox && addPriceBox != null ? "addPrice" : null;
-        addNameBox = addPriceBox = editBox = searchBox = null;
+        addNameBox = addPriceBox = editBox = searchBox = ahSearchBox = null;
         scroll = Math.max(0, Math.min(scroll, Math.max(0, listSize() - visibleRows())));
         int x = px(), y = py(), w = pw();
 
@@ -212,11 +220,17 @@ public class SniperScreen extends Screen {
 
         int cx = x + 10, cw = w - 20, ct = contentTop();
         switch (tab) {
+            case AH -> initAh(cx, cw, ct);
             case WATCH -> initWatch(cx, cw, ct);
             case HITS -> {
                 int bx = cx;
                 bx += btn(bx, ct, "Alle Seiten scannen", S_GREEN, () -> { Commands.start(Scanner.Job.SNIPE); flash("§7Scan gestartet …"); }).getWidth() + 4;
                 if (!Scanner.hits.isEmpty()) btn(bx, ct, "Liste leeren", S_BTN, Scanner.hits::clear);
+                List<Scanner.Hit> hl = new ArrayList<>(Scanner.hits);
+                for (int i = 0; i < visibleRows() && scroll + i < hl.size(); i++) {
+                    Scanner.Hit h = hl.get(scroll + i);
+                    flat(cx, listTop() + i * ROW_H, cw, ROW_H - 2, null, S_ROW, null, "Klick: im AH öffnen", () -> Scanner.gotoListing(h.listing));
+                }
             }
             case PRICES -> initPrices(cx, cw, ct);
             case SETTINGS -> initSettings();
@@ -225,7 +239,8 @@ public class SniperScreen extends Screen {
         // Scroll-Fläche (zuletzt, damit Buttons Vorrang haben)
         if (tab != Tab.SETTINGS) flat(x, listTop(), w, contentBottom() - listTop(), null, S_AREA, null, null, null);
 
-        if ("search".equals(focus) && searchBox != null) focusBox(searchBox);
+        if ("ahSearch".equals(focus) && ahSearchBox != null) focusBox(ahSearchBox);
+        else if ("search".equals(focus) && searchBox != null) focusBox(searchBox);
         else if ("addName".equals(focus) && addNameBox != null) focusBox(addNameBox);
         else if ("addPrice".equals(focus) && addPriceBox != null) focusBox(addPriceBox);
     }
@@ -346,6 +361,7 @@ public class SniperScreen extends Screen {
         g.text(font, trim(statusLine(), w - 150), x + 28, y + 18, C_GRAY);
 
         switch (tab) {
+            case AH -> drawAh(g, mx, my);
             case WATCH -> drawWatch(g, mx, my);
             case HITS -> drawHits(g, mx, my);
             case PRICES -> drawPrices(g, mx, my);
@@ -354,6 +370,9 @@ public class SniperScreen extends Screen {
 
         g.fill(x, y + h - 18, x + w, y + h - 17, 0x30FFFFFF);
         String foot = "§7Daten: §f" + Market.offerCount() + "§7 Angebote · §f" + Market.saleCount() + "§7 Verkäufe";
+        if (tab == Tab.AH) foot = Scanner.ahListings.isEmpty() ? "§7Noch kein kompletter Scan – \"Aktualisieren\" liest alle Seiten."
+                : "§f" + ahItems().size() + "§7 von §f" + Scanner.ahListings.size() + "§7 Angeboten · Stand vor §f" + ago(Scanner.ahListingsAt)
+                  + (Scanner.gotoStatus.isEmpty() ? "" : " §8· §e" + Scanner.gotoStatus);
         if (AhSniper.ticks < flashUntil && !flash.isEmpty()) foot = flash;
         g.text(font, trim(foot, w - 100), x + 8, y + h - 13, C_GRAY);
         String esc = "§8ESC schließen";
@@ -375,6 +394,7 @@ public class SniperScreen extends Screen {
             case SNIPE -> "§eScannt … §8(Seite " + Math.max(1, Scanner.progress()) + ")";
             case MARKET -> "§eLiest Markt … §8(Seite " + Math.max(1, Scanner.progress()) + ")";
             case HISTORY -> Scanner.inHistory() ? "§eLiest Historie … §8(" + Scanner.progress() + " Seiten)" : "§eÖffnet Historie …";
+            case GOTO -> "§eSucht das Angebot … §8(Seite " + Math.max(1, Scanner.progress()) + ")";
         };
         if (!Config.active) return "§7Hintergrund-Scan ist aus";
         if (!Hooks.scanOk()) return "§cScan nicht verfügbar (Hook fehlt)";
@@ -387,6 +407,132 @@ public class SniperScreen extends Screen {
         boolean hov = mx >= x && mx < x + w && my >= ry && my < ry + ROW_H - 2;
         g.fill(x, ry, x + w, ry + ROW_H - 2, hov ? C_ROW_HOVER : (i % 2 == 0 ? C_ROW_A : C_ROW_B));
         g.fill(x, ry, x + 2, ry + ROW_H - 2, stripe);
+    }
+
+
+    // ================================================================== Auktionshaus-Ansicht
+
+    private static final String[] SORTS = {"Preis ↑", "Preis ↓", "Preis/Stk ↑", "Endet bald", "Bester Deal", "Name"};
+    private static int ahSort = 0;
+    private static boolean ahDeals = false;
+    private static String ahSearch = "";
+    private EditBox ahSearchBox;
+    private List<Listing> ahCache = List.of();
+    private String ahCacheSig = "";
+
+    /** Gefilterte + sortierte Angebote (gecacht). */
+    private List<Listing> ahItems() {
+        String sig = Scanner.ahVersion + "|" + ahSearch + "|" + ahSort + "|" + ahDeals + "|" + Market.offerCount() + "|" + Market.saleCount();
+        if (sig.equals(ahCacheSig)) return ahCache;
+        String q = ahSearch.trim().toLowerCase(Locale.ROOT);
+        List<Listing> out = new ArrayList<>();
+        for (Listing l : Scanner.ahListings) {
+            if (!q.isEmpty()) {
+                String hay = (l.name + " " + l.id + " " + (l.signer != null ? l.signer : "")).toLowerCase(Locale.ROOT);
+                if (!hay.contains(q)) continue;
+            }
+            if (ahDeals) { Double d = deal(l); if (d == null || d > -0.10) continue; }
+            out.add(l);
+        }
+        Comparator<Listing> byPrice = Comparator.comparing((Listing l) -> l.price == null ? Double.MAX_VALUE : l.price);
+        Comparator<Listing> c = switch (ahSort) {
+            case 1 -> Comparator.comparing((Listing l) -> l.price == null ? -1 : l.price).reversed();
+            case 2 -> Comparator.comparing((Listing l) -> l.price == null ? Double.MAX_VALUE : l.price / Math.max(1, l.count));
+            case 3 -> Comparator.comparing((Listing l) -> l.remainingNow() < 0 ? Long.MAX_VALUE : l.remainingNow());
+            case 4 -> Comparator.comparing((Listing l) -> { Double d = deal(l); return d == null ? Double.MAX_VALUE : d; });
+            case 5 -> Comparator.comparing((Listing l) -> l.name.toLowerCase(Locale.ROOT));
+            default -> byPrice;
+        };
+        out.sort(c.thenComparing(byPrice));
+        ahCache = out;
+        ahCacheSig = sig;
+        return out;
+    }
+
+    /** Abweichung des SKP vom Richtwert (-0,25 = 25 % günstiger), null = unbekannt. */
+    private static Double deal(Listing l) {
+        if (l.price == null) return null;
+        Market.Stats st = Market.stats(l.itemKey);
+        if (st.guide == null || st.guide <= 0) return null;
+        return (l.price / Math.max(1, l.count)) / st.guide - 1.0;
+    }
+
+    private void initAh(int x, int w, int y) {
+        ahSearchBox = box(x + 2, y, 150, ahSearch, "Suchen …");
+        ahSearchBox.setResponder(v -> { if (!v.equals(ahSearch)) { ahSearch = v; scroll = 0; needRebuild = true; } });
+        int bx = x + 158;
+        String sortMax = "Sortierung: Preis/Stk ↑";
+        bx += flat(bx, y + 1, textW(sortMax), 16, () -> "Sortierung: " + SORTS[ahSort], S_BTN, null, "Klick: Sortierung wechseln",
+                () -> { ahSort = (ahSort + 1) % SORTS.length; scroll = 0; }).getWidth() + 4;
+        bx += flat(bx, y + 1, textW("Nur Deals"), 16, () -> "Nur Deals", S_BTN, () -> ahDeals, "Nur Angebote ≥10 % unter Richtwert",
+                () -> { ahDeals = !ahDeals; scroll = 0; }).getWidth() + 4;
+        btn(bx, y + 1, "Aktualisieren", S_GREEN, () -> { Commands.start(Scanner.Job.SNIPE); flash("§7Lese alle Seiten …"); });
+
+        List<Listing> items = ahItems();
+        int top = listTop(), rows = visibleRows();
+        for (int i = 0; i < rows && scroll + i < items.size(); i++) {
+            Listing l = items.get(scroll + i);
+            int ry = top + i * ROW_H;
+            flat(x, ry, w - 26, ROW_H - 2, null, S_ROW, null, null, () -> Scanner.gotoListing(l));
+            flat(x + w - 22, ry + 3, 18, 16, () -> "★", S_ICON, null, "Auf die Watchlist", () -> minecraft.gui.setScreen(new SnipeScreen(this, l.stack)));
+        }
+    }
+
+    private void drawAh(GuiGraphicsExtractor g, int mx, int my) {
+        int x = px() + 10, w = pw() - 20;
+        List<Listing> items = ahItems();
+        int top = listTop();
+        if (items.isEmpty()) {
+            if (Scanner.ahListings.isEmpty()) emptyState(g, top, "Noch keine Angebote geladen", "\"Aktualisieren\" liest alle AH-Seiten (dauert ein paar Sekunden).");
+            else emptyState(g, top, "Nichts gefunden", ahDeals ? "\"Nur Deals\" ist an – zum Ausschalten anklicken." : "Andere Suche probieren.");
+            return;
+        }
+        int rows = visibleRows();
+        Listing hovered = null;
+        for (int i = 0; i < rows && scroll + i < items.size(); i++) {
+            Listing l = items.get(scroll + i);
+            int ry = top + i * ROW_H;
+            Double d = deal(l);
+            int stripe = d == null ? C_DARK : d <= -0.10 ? C_GREEN : d >= 0.20 ? 0xFFFF6B6B : C_ACCENT_DIM;
+            rowBg(g, mx, my, x, ry, w, i, stripe);
+            if (mx >= x && mx < x + w - 26 && my >= ry && my < ry + ROW_H - 2) hovered = l;
+
+            g.item(l.stack, x + 5, ry + 3);
+            g.itemDecorations(font, l.stack, x + 5, ry + 3, null);
+            g.text(font, trim(l.name, w - 330), x + 25, ry + 4, C_TEXT);
+            g.text(font, trim((l.signer != null ? "§asig. " + l.signer + "  " : "") + "§8Seite " + l.page, w - 330), x + 25, ry + 13, C_GRAY);
+
+            int dx = x + w - 300;
+            if (d != null) g.text(font, (d < 0 ? "§a" : d > 0.2 ? "§c" : "§7") + (d < 0 ? "" : "+") + Math.round(d * 100) + " %", dx, ry + 4, C_TEXT);
+            if (d != null) g.text(font, "§8vs. Richtw.", dx, ry + 13, C_DARK);
+
+            int px = x + w - 225;
+            if (l.price != null) {
+                g.text(font, Market.money(l.price), px, ry + 4, C_GOLD);
+                g.text(font, l.count > 1 ? "§7" + Market.shortMoney(l.price / l.count) + "/Stk"
+                        : (l.bid != null ? "§8Gebot " + Market.shortMoney(l.bid) : "§8Sofortkauf"), px, ry + 13, C_GRAY);
+            } else {
+                g.text(font, "§7nur Gebot", px, ry + 4, C_GRAY);
+                g.text(font, l.bid != null ? "§f" + Market.money(l.bid) : "–", px, ry + 13, C_GRAY);
+            }
+            g.text(font, "§7endet in", x + w - 110, ry + 4, C_GRAY);
+            g.text(font, duration(l.remainingNow()), x + w - 110, ry + 13, C_TEXT);
+        }
+        scrollbar(g, items.size(), rows);
+        if (hovered != null) g.setTooltipForNextFrame(font, hovered.stack, mx, my);
+    }
+
+    private static String duration(long ms) {
+        if (ms < 0) return "?";
+        long min = ms / 60_000, h = min / 60, d = h / 24;
+        if (d > 0) return d + " T " + (h % 24) + " h";
+        if (h > 0) return h + " h " + (min % 60) + " min";
+        return Math.max(1, min) + " min";
+    }
+
+    private static String ago(long t) {
+        long s = Math.max(0, (System.currentTimeMillis() - t) / 1000);
+        return s < 60 ? s + " s" : s / 60 + " min";
     }
 
     private void drawWatch(GuiGraphicsExtractor g, int mx, int my) {
@@ -621,7 +767,7 @@ public class SniperScreen extends Screen {
     @Override
     public void tick() {
         super.tick();
-        String sig = tab + "|" + Watchlist.entries.size() + "|" + Scanner.hits.size() + "|" + Market.offerCount() + "|" + Market.saleCount();
+        String sig = tab + "|" + Watchlist.entries.size() + "|" + Scanner.hits.size() + "|" + Market.offerCount() + "|" + Market.saleCount() + "|" + Scanner.ahVersion;
         if (!sig.equals(lastSig)) {
             boolean typing = getFocused() instanceof EditBox;
             if (!typing || lastSig.isEmpty()) needRebuild = true;

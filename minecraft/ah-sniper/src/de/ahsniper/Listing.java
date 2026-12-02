@@ -23,6 +23,15 @@ public final class Listing {
     public final String itemKey;
     /** Restlaufzeit laut Lore in ms, -1 = unbekannt. */
     public final long remainingMs;
+    /** Aktuelles Gebot (nur Anzeige) oder null. */
+    public final Double bid;
+    /** Kopie des Items (Icon + Tooltip in der AH-Ansicht). */
+    public final ItemStack stack;
+    /** Wann gesehen (für die Restzeit). */
+    public final long seenAt;
+
+    private static final Pattern BID = Pattern.compile("(?i)gebot\\s*:?\\D{0,15}?(\\d[\\d.,]*(?:\\s*(?:mrd|mio|tsd|k|m)(?![a-z]))?)");
+    private static final Pattern IS_AUCTION = Pattern.compile("(?i)(aktuelles\\s+gebot|sofort\\s*kauf|verbleibende\\s+zeit)");
 
     private static final Pattern TIME_PART = Pattern.compile("(?i)(\\d+)\\s*(tag|tage|std|stunde|stunden|min|minute|minuten|sek|sekunde|sekunden)\\b");
     private static final Pattern TIME_LABEL = Pattern.compile("(?i)(verbleib|restzeit|endet|l(ä|ae)uft ab)");
@@ -42,6 +51,30 @@ public final class Listing {
         this.signer = signer(lore);
         this.itemKey = itemKey(id, name, signer);
         this.remainingMs = remaining(lore);
+        this.bid = Price.find(BID, lore);
+        this.stack = st.copy();
+        this.seenAt = System.currentTimeMillis();
+    }
+
+    /** Ist das ein Auktions-Angebot (und kein Button / Glas)? */
+    public boolean isAuction() {
+        for (String l : lore) if (IS_AUCTION.matcher(l).find()) return true;
+        return false;
+    }
+
+    /** Eindeutige Kennung eines Angebots über Seiten hinweg: Item + eigener Lore (inkl. Signatur-Code) + SKP. */
+    public String identity() {
+        StringBuilder sb = new StringBuilder(id).append('|').append(name).append('|').append(count).append('|').append(price);
+        for (String line : lore) {
+            if (AH_PART.matcher(line).find()) break;
+            sb.append('|').append(line);
+        }
+        return sb.toString();
+    }
+
+    /** Restzeit jetzt (ms), -1 = unbekannt. */
+    public long remainingNow() {
+        return remainingMs < 0 ? -1 : Math.max(0, remainingMs - (System.currentTimeMillis() - seenAt));
     }
 
     public static String itemKey(String id, String name, String signer) {

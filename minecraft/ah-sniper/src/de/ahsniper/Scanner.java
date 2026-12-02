@@ -28,7 +28,7 @@ import java.util.*;
 public final class Scanner {
     private Scanner() { }
 
-    public enum Job { SNIPE, MARKET, HISTORY }
+    public enum Job { SNIPE, MARKET, HISTORY, GOTO }
     enum State { IDLE, WAIT_OPEN, WAIT_PAGE, SETTLE, WAIT_CLICK }
     enum Phase { AH, HISTORY }
 
@@ -62,6 +62,17 @@ public final class Scanner {
     private static String lastSig;
     private static final Set<String> seenSigs = new HashSet<>();
     private static final List<Listing> found = new ArrayList<>();
+    /** Alle Auktionen (auch ohne SKP) des laufenden Scans. */
+    private static final List<Listing> allThisScan = new ArrayList<>();
+    /** Schnappschuss des letzten KOMPLETTEN Scans – Grundlage für die AH-Ansicht. */
+    public static List<Listing> ahListings = new ArrayList<>();
+    public static long ahListingsAt;
+    public static int ahVersion;
+    /** GOTO: gesuchtes Angebot + vermutete Seite. */
+    private static String gotoIdentity;
+    private static int gotoPage;
+    private static net.minecraft.network.chat.Component lastTitle = net.minecraft.network.chat.Component.literal("Auktionshaus");
+    public static String gotoStatus = "";
     private static String lastTitleWarn;
     private static int swallowOpenUntil = -1;
 
@@ -70,7 +81,9 @@ public final class Scanner {
     /** Letzte Treffer fürs Menü (neueste zuerst). */
     public static final class Hit {
         public final long time; public final String name, id, signer; public final int count, page; public final double price, target;
+        public final Listing listing;
         Hit(Listing l, Watchlist.Entry e) {
+            listing = l;
             time = System.currentTimeMillis(); name = l.name; id = l.id; signer = l.signer; count = l.count; page = l.page;
             price = l.price; target = e.maxPrice;
         }
@@ -105,6 +118,32 @@ public final class Scanner {
     public static boolean busy() { return state != State.IDLE; }
 
     public static void request(Job j) { requested = j; }
+
+    /** Blättert im Hintergrund zum Angebot und zeigt dann das echte AH mit markiertem Slot. */
+    public static void gotoListing(Listing l) {
+        if (busy()) { AhSniper.msg("§7Es läuft gerade ein Scan – gleich nochmal versuchen."); return; }
+        gotoIdentity = l.identity();
+        gotoPage = l.page;
+        gotoStatus = "Suche … (vermutlich Seite " + l.page + ")";
+        requested = Job.GOTO;
+    }
+
+    /** Ziel gefunden: Scan beenden OHNE zu schließen und das AH-Fenster sichtbar machen. */
+    private static void reveal(Minecraft mc, LocalPlayer p, int slot) {
+        int id = containerId;
+        AhSniper.log("GOTO: gefunden auf Seite " + page + ", Slot " + slot);
+        gotoStatus = "";
+        Highlight.set(id, slot, gotoIdentity);
+        reset();                                   // Zustand IDLE, Container bleibt offen
+        AbstractContainerMenu menu = p.containerMenu;
+        if (menu instanceof net.minecraft.world.inventory.ChestMenu cm && menu.containerId == id) {
+            mc.gui.setScreen(new net.minecraft.client.gui.screens.inventory.ContainerScreen(cm, p.getInventory(), lastTitle));
+            AhSniper.msg("§aGefunden auf Seite " + page + " §7– golden markiert. Kaufen wie gewohnt per Klick.");
+        } else {
+            p.connection.send(new ServerboundContainerClosePacket(id));
+            if (p.containerMenu.containerId == id) p.containerMenu = p.inventoryMenu;
+        }
+    }
 
     // ------------------------------------------------------------------ Tick
 
@@ -179,12 +218,14 @@ public final class Scanner {
         lastSig = null;
         seenSigs.clear();
         found.clear();
+        allThisScan.clear();
         updates = 0;
         pendingSlot = -1; clickRetries = 0; buttonWaits = 0;
         if (manual) AhSniper.msg(switch (j) {
             case SNIPE -> "§7Scanne alle AH-Seiten …";
             case MARKET -> "§7Lese alle AH-Seiten für den Richtwert … §8(nichts anklicken, bis es fertig ist)";
             case HISTORY -> "§7Lese die Auktionshistorie … §8(nichts anklicken, bis es fertig ist)";
+            case GOTO -> "§7Suche das Angebot im AH …";
         });
         mc.getConnection().sendCommand(Config.command);
     }
@@ -235,6 +276,7 @@ public final class Scanner {
             return true;
         }
         containerId = pkt.getContainerId();
+        lastTitle = pkt.getTitle();
         state = State.WAIT_PAGE;
         clickTick = AhSniper.ticks;
         updatesAtClick = updates;
@@ -292,7 +334,9 @@ public final class Scanner {
                 ItemStack st = s.getItem();
                 if (st.isEmpty()) continue;
                 Listing l = new Listing(page, s.index, st);
+                if (l.isAuction()) allThisScan.add(l);
                 if (l.price != null) { found.add(l); Market.observeOffer(l); priced++; }
+                if (job == Job.GOTO && l.identity().equals(gotoIdentity)) { reveal(mc, p, s.index); return; }
             }
             AhSniper.log("Scan (" + job + ") Seite " + page + ": " + priced + " Angebote mit SKP");
 
@@ -310,6 +354,7 @@ public final class Scanner {
                 scheduleClick(h);
                 return;
             }
+            if (job == Job.GOTO) gotoStatus = "Suche … Seite " + page;
             int cap = job == Job.SNIPE && !full && Config.maxPages > 0 ? Config.maxPages : Config.marketPages;
             if (page >= cap) { finish("Seitenlimit " + cap); return; }
         } else {
@@ -390,7 +435,21 @@ public final class Scanner {
         lastEndReason = reason;
         boolean completeAh = phase == Phase.AH && job != Job.HISTORY && (job == Job.MARKET || full)
                 && (reason.startsWith("letzte Seite") || reason.startsWith("Seite wiederholt"));
-        if (completeAh) Market.completeScan(startMs);
+        if (completeAh) {
+            Market.completeScan(startMs);
+            ahListings = new ArrayList<>(allThisScan);
+            ahListingsAt = System.currentTimeMillis();
+            ahVersion++;
+        }
+        if (job == Job.GOTO) {
+            gotoStatus = "";
+            if (reason.startsWith("letzte Seite") || reason.startsWith("Seite wiederholt")) {
+                AhSniper.msg("§eDas Angebot ist nicht mehr im AH §7(verkauft oder abgelaufen).");
+                final String gone = gotoIdentity;
+                ahListings.removeIf(x -> x.identity().equals(gone));
+                ahVersion++;
+            } else AhSniper.msg("§eAngebot konnte nicht geöffnet werden §7(" + reason + ") – nochmal versuchen.");
+        }
         AhSniper.log("Scan (" + job + ") beendet nach " + totalPages + " Seite(n): " + reason);
         lastDurationMs = System.currentTimeMillis() - startMs;
         closeContainer();
@@ -401,7 +460,7 @@ public final class Scanner {
         int pages = totalPages, entries = historyEntries, fresh = newSales;
         reset();
         Market.save();
-        evaluate(items, pages, wasManual && j == Job.SNIPE);
+        if (j != Job.GOTO) evaluate(items, pages, wasManual && j == Job.SNIPE);
         if (j == Job.MARKET && wasManual)
             AhSniper.msg("§aMarkt gelesen: §f" + pages + "§7 Seite(n), §f" + items.size() + "§7 Angebote mit SKP. §8(" + Market.offerCount() + " Angebote gespeichert)");
         if (j == Job.HISTORY) {
