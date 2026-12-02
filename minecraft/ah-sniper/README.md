@@ -5,7 +5,7 @@ deren **Sofortkaufpreis (SKP)** bei oder unter dem Zielpreis liegt. Der Auktions
 **Kauft nie automatisch.** Die Meldung ist eine lokale Chatzeile mit Level-up-Sound, rein clientseitig.
 
 ## Installation
-`dist/ahsniper-1.2.0-26.3.jar` in den Mods-Ordner legen. Daten liegen in `.minecraft/ahsniper/`
+`dist/ahsniper-1.2.1-26.3.jar` in den Mods-Ordner legen. Daten liegen in `.minecraft/ahsniper/`
 (`config.txt`, `watchlist.txt`, `log.txt`, `dump-*.txt`).
 
 ## Bedienung

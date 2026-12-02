@@ -46,7 +46,7 @@ public class SnipeScreen extends Screen {
 
     /** Zusätzliche Höhe, wenn eine Signierung da ist (eine Zeile mehr). */
     private int sy() { return signer != null ? 24 : 0; }
-    private int h() { return 150 + sy(); }
+    private int h() { return 164 + sy(); }
     private int left() { return (width - W) / 2; }
     private int top() { return (height - h()) / 2; }
 
@@ -54,13 +54,13 @@ public class SnipeScreen extends Screen {
     protected void init() {
         int x = left() + 10, y = top();
 
-        nameBox = new EditBox(font, x, y + 66, W - 20, 18, Component.literal("Name"));
+        nameBox = new EditBox(font, x, y + 79, W - 20, 18, Component.literal("Name"));
         nameBox.setMaxLength(100);
         nameBox.setValue(savedName != null ? savedName : itemName);
         nameBox.setResponder(s -> error = "");
 
         int sy = sy();
-        priceBox = new EditBox(font, x, y + 100 + sy, 110, 18, Component.literal("Zielpreis"));
+        priceBox = new EditBox(font, x, y + 115 + sy, 110, 18, Component.literal("Zielpreis"));
         priceBox.setMaxLength(20);
         priceBox.setHint(Component.literal("§7z. B. 1500 oder 1,5k"));
         priceBox.setValue(savedPrice != null ? savedPrice : (currentSkp != null ? plainNumber(currentSkp) : ""));
@@ -71,7 +71,7 @@ public class SnipeScreen extends Screen {
             b.setMessage(modeLabel());
             nameBox.visible = !byId;
             nameBox.active = !byId;
-        }).bounds(x, y + 42, W - 20, 18).build();
+        }).bounds(x, y + 44, W - 20, 18).build();
 
         addRenderableWidget(modeButton);
         addRenderableWidget(nameBox);
@@ -80,14 +80,14 @@ public class SnipeScreen extends Screen {
         nameBox.active = !byId;
 
         addRenderableWidget(Button.builder(Component.literal("§aZur Watchlist"), b -> confirm())
-                .bounds(x + 115, y + 100 + sy, 95, 18).build());
+                .bounds(x + 115, y + 115 + sy, 95, 18).build());
         addRenderableWidget(Button.builder(Component.literal("Abbrechen"), b -> onClose())
-                .bounds(x + 115, y + 124 + sy, 95, 18).build());
+                .bounds(x + 115, y + 139 + sy, 95, 18).build());
         if (signer != null) {
             addRenderableWidget(Button.builder(signerLabel(), b -> {
                 requireSigner = !requireSigner;
                 b.setMessage(signerLabel());
-            }).bounds(x, y + 88, W - 20, 18).build());
+            }).bounds(x, y + 104, W - 20, 18).build());
         }
 
         setInitialFocus(priceBox);
@@ -151,12 +151,12 @@ public class SnipeScreen extends Screen {
 
         g.item(stack, x + 10, y + 20);
         g.text(font, trim(itemName, W - 40), x + 32, y + 20, 0xFFFFFFFF);
-        g.text(font, "§7SKP jetzt: " + (currentSkp != null ? "§e" + AhSniper.fmt(currentSkp) : "§8nicht erkannt"), x + 32, y + 30, 0xFFFFFFFF);
+        g.text(font, "§7SKP jetzt: " + (currentSkp != null ? "§e" + AhSniper.fmt(currentSkp) : "§8nicht erkannt"), x + 32, y + 31, 0xFFFFFFFF);
 
-        if (!byId) g.text(font, "§7Name enthält:", x + 10, y + 57, 0xFFFFFFFF);
-        g.text(font, "§7Zielpreis (SKP ≤):", x + 10, y + 90 + sy, 0xFFFFFFFF);
-        if (!error.isEmpty()) g.text(font, "§c" + error, x + 10, y + 128 + sy, 0xFFFFFFFF);
-        else g.text(font, "§8Enter = speichern", x + 10, y + 128 + sy, 0xFFFFFFFF);
+        if (!byId) g.text(font, "§7Name enthält:", x + 10, y + 68, 0xFFFFFFFF);
+        g.text(font, "§7Zielpreis (SKP ≤):", x + 10, y + 104 + sy, 0xFFFFFFFF);
+        if (!error.isEmpty()) g.text(font, "§c" + error, x + 10, y + 144 + sy, 0xFFFFFFFF);
+        else g.text(font, "§8Enter = speichern", x + 10, y + 144 + sy, 0xFFFFFFFF);
 
         super.extractRenderState(g, mouseX, mouseY, delta);
     }
