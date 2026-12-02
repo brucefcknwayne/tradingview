@@ -10,7 +10,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 /** Client-Tick (20x pro Sekunde) – treibt Scanner und Dump an. */
 @Mixin(Minecraft.class)
 public abstract class MinecraftMixin {
-    @Inject(method = "tick", at = @At("TAIL"))
+    @Inject(method = "tick()V", at = @At("TAIL"))
     private void ahsniper$onTick(CallbackInfo ci) {
         AhSniper.tick();
     }

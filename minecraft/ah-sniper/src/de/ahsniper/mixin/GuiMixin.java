@@ -13,7 +13,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 /** Jeder Bildschirmwechsel läuft über Gui.setScreen. */
 @Mixin(Gui.class)
 public abstract class GuiMixin {
-    @Inject(method = "setScreen", at = @At("HEAD"))
+    @Inject(method = "setScreen(Lnet/minecraft/client/gui/screens/Screen;)V", at = @At("HEAD"))
     private void ahsniper$onSetScreen(Screen next, CallbackInfo ci) {
         try {
             Screen old = ((Gui) (Object) this).screen();

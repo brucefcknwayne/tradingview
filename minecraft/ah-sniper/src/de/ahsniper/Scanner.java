@@ -68,6 +68,12 @@ public final class Scanner {
         switch (state) {
             case IDLE -> {
                 boolean due = Config.active && System.currentTimeMillis() >= nextScanAt;
+                if ((due || manualRequested) && !Hooks.scanOk()) {
+                    if (manualRequested) AhSniper.msg("§cScan nicht möglich: Hook fürs unsichtbare Öffnen fehlt (siehe ahsniper/log.txt).");
+                    manualRequested = false;
+                    nextScanAt = System.currentTimeMillis() + 60_000L;
+                    return;
+                }
                 if ((due || manualRequested) && mc.gui.screen() == null && p.containerMenu == p.inventoryMenu
                         && !Dump.armed) {
                     start(mc, manualRequested);

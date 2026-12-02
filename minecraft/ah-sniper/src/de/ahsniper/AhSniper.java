@@ -32,6 +32,7 @@ public class AhSniper implements ClientModInitializer {
         try { Files.createDirectories(dir); } catch (Exception ignored) { }
         Config.load();
         Watchlist.load();
+        Hooks.check();
         log("AH-Sniper gestartet, " + Watchlist.entries.size() + " Watchlist-Einträge, Scan " + (Config.active ? "AN" : "AUS"));
     }
 
@@ -39,6 +40,7 @@ public class AhSniper implements ClientModInitializer {
     public static void tick() {
         ticks++;
         try {
+            if (Minecraft.getInstance().player != null && ticks % 20 == 0) Hooks.warnOnce();
             Scanner.tick();
             Dump.tick();
         } catch (Throwable t) {

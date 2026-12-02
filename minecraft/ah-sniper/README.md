@@ -5,7 +5,7 @@ deren **Sofortkaufpreis (SKP)** bei oder unter dem Zielpreis liegt. Der Auktions
 **Kauft nie automatisch.** Die Meldung ist eine lokale Chatzeile mit Level-up-Sound, rein clientseitig.
 
 ## Installation
-`dist/ahsniper-1.1.0-26.3.jar` in den Mods-Ordner legen. Daten liegen in `.minecraft/ahsniper/`
+`dist/ahsniper-1.2.0-26.3.jar` in den Mods-Ordner legen. Daten liegen in `.minecraft/ahsniper/`
 (`config.txt`, `watchlist.txt`, `log.txt`, `dump-*.txt`).
 
 ## Bedienung
@@ -38,6 +38,11 @@ anderer Spieler. Datum und Code werden ignoriert. Abgelehnte Angebote stehen in 
 4. Der „Nächste Seite“-Button wird geklickt (normaler Container-Klick), bis keine neue Seite mehr kommt oder *seiten* erreicht ist.
 5. Danach wird ein Close-Paket gesendet, die Watchlist geprüft und gemeldet (dasselbe Angebot frühestens nach *erinnern* Minuten erneut).
 6. Öffnet der Spieler während des Scans ein Menü, wird der Scan sofort sauber abgebrochen.
+
+## Absturzschutz
+Alle Mixin-Hooks haben eine exakte Signatur und `require = 0`. Fehlt ein Hook, startet das Spiel trotzdem.
+Beim Start steht in `log.txt` (Zeile „Hooks: …“), welche Hooks aktiv sind. Fehlende Funktionen werden nach dem Betreten
+einer Welt im Chat gemeldet. Ohne den Hook fürs unsichtbare Öffnen scannt die Mod nicht.
 
 ## Bauen
 `./build.sh` braucht JDK 25, curl und python3. Es lädt den echten 26.3-Client und die Bibliotheken von Mojang
