@@ -33,7 +33,12 @@ public final class Scanner {
     enum Phase { AH, HISTORY }
 
     /** Ruhe nach dem letzten Slot-Paket, bevor eine Seite gelesen wird (2 Ticks = 0,1 s). */
-    private static final int SETTLE_TICKS = 2;
+    private static final int SETTLE_TICKS = 3;
+    /** Kommt nach einem Klick so lange nichts, wird der Klick wiederholt (Server hat ihn evtl. verschluckt). */
+    private static final int CLICK_RETRY = 30;     // 1,5 s
+    private static final int MAX_CLICK_RETRIES = 2;
+    /** So oft (je SETTLE_TICKS) auf einen noch nicht geladenen Weiter-/Historie-Button warten. */
+    private static final int MAX_BUTTON_WAITS = 7;
     private static final int OPEN_TIMEOUT = 100;   // 5 s
     private static final int PAGE_TIMEOUT = 60;    // 3 s
     /** Automatischer Scan erst, wenn der Spieler so lange nichts mit Items gemacht hat. */
@@ -51,7 +56,8 @@ public final class Scanner {
 
     private static int containerId = -1;
     private static int startTick, clickTick, lastUpdateTick, clickAt, pendingSlot;
-    private static int updates, updatesAtClick;
+    private static int updates, updatesAtClick, clickRetries, buttonWaits;
+    public static String lastEndReason = "";
     private static int page, totalPages, historyEntries, newSales;
     private static String lastSig;
     private static final Set<String> seenSigs = new HashSet<>();
@@ -129,16 +135,23 @@ public final class Scanner {
                 if (t - startTick > OPEN_TIMEOUT) abort("AH hat sich nicht geöffnet (Timeout). Stimmt der Befehl /" + Config.command + "?");
             }
             case WAIT_PAGE -> {
-                if (p.containerMenu.containerId != containerId) { finish(); return; }
+                if (p.containerMenu.containerId != containerId) { finish("Server hat das Menü geschlossen"); return; }
                 if (updates > updatesAtClick) state = State.SETTLE;
-                else if (t - clickTick > PAGE_TIMEOUT) finish();
+                else if (pendingSlot >= 0 && clickRetries < MAX_CLICK_RETRIES && t - clickTick > CLICK_RETRY) {
+                    clickRetries++;
+                    AhSniper.log("Scan: keine Antwort auf Klick (Slot " + pendingSlot + "), wiederhole " + clickRetries + "/" + MAX_CLICK_RETRIES);
+                    mc.gameMode.handleContainerInput(containerId, pendingSlot, 0, ContainerInput.PICKUP, p);
+                    clickTick = t;
+                    updatesAtClick = updates;
+                }
+                else if (t - clickTick > PAGE_TIMEOUT) finish("keine neue Seite (Timeout)");
             }
             case SETTLE -> {
-                if (p.containerMenu.containerId != containerId) { finish(); return; }
+                if (p.containerMenu.containerId != containerId) { finish("Server hat das Menü geschlossen"); return; }
                 if (t - lastUpdateTick >= SETTLE_TICKS) readPage(mc, p);
             }
             case WAIT_CLICK -> {
-                if (p.containerMenu.containerId != containerId) { finish(); return; }
+                if (p.containerMenu.containerId != containerId) { finish("Server hat das Menü geschlossen"); return; }
                 if (t >= clickAt) {
                     mc.gameMode.handleContainerInput(containerId, pendingSlot, 0, ContainerInput.PICKUP, p);
                     state = State.WAIT_PAGE;
@@ -167,6 +180,7 @@ public final class Scanner {
         seenSigs.clear();
         found.clear();
         updates = 0;
+        pendingSlot = -1; clickRetries = 0; buttonWaits = 0;
         if (manual) AhSniper.msg(switch (j) {
             case SNIPE -> "§7Scanne alle AH-Seiten …";
             case MARKET -> "§7Lese alle AH-Seiten für den Richtwert … §8(nichts anklicken, bis es fertig ist)";
@@ -198,7 +212,9 @@ public final class Scanner {
             }
             return false;
         }
-        if (!Config.isAhTitle(title) && !Config.isHistoryTitle(title)) {
+        boolean ourHistoryClick = job == Job.HISTORY && phase == Phase.HISTORY;
+        if (ourHistoryClick && !Config.isHistoryTitle(title)) AhSniper.log("Historie-Fenster heißt: '" + title + "'");
+        if (!ourHistoryClick && !Config.isAhTitle(title) && !Config.isHistoryTitle(title)) {
             p.connection.send(new ServerboundContainerClosePacket(pkt.getContainerId()));
             containerId = -1;
             if (!title.equals(lastTitleWarn) || manual) {
@@ -222,6 +238,7 @@ public final class Scanner {
         state = State.WAIT_PAGE;
         clickTick = AhSniper.ticks;
         updatesAtClick = updates;
+        pendingSlot = -1;                 // neues Fenster: den alten Klick NICHT wiederholen
         return true;
     }
 
@@ -254,7 +271,17 @@ public final class Scanner {
             updatesAtClick = updates;
             return;
         }
-        if (!seenSigs.add(sg)) { finish(); return; }
+        if (seenSigs.contains(sg)) { finish("Seite wiederholt sich (Ende)"); return; }
+        // Button für den nächsten Schritt evtl. noch nicht geladen -> kurz warten statt aufzuhören
+        boolean needHistoryBtn = phase == Phase.AH && job == Job.HISTORY;
+        int nextBtn = needHistoryBtn ? findHistoryButton(top) : findNextButton(top);
+        if (nextBtn < 0 && buttonWaits < MAX_BUTTON_WAITS) {
+            buttonWaits++;
+            lastUpdateTick = AhSniper.ticks;
+            state = State.SETTLE;
+            return;
+        }
+        seenSigs.add(sg);
         lastSig = sg;
         page++;
         totalPages++;
@@ -270,12 +297,13 @@ public final class Scanner {
             AhSniper.log("Scan (" + job + ") Seite " + page + ": " + priced + " Angebote mit SKP");
 
             if (job == Job.HISTORY) {
-                int h = findHistoryButton(top);
+                int h = nextBtn;
                 if (h < 0) {
                     AhSniper.msg("§cHistorie-Button im AH nicht gefunden. §7(/sniper set historieslot <nr> oder historiename …, Tipp: /sniper dump)");
-                    finish();
+                    finish("Historie-Button nicht gefunden");
                     return;
                 }
+                AhSniper.log("Historie-Button: Slot " + h + " '" + AhSniper.plain(p.containerMenu.getSlot(h).getItem().getHoverName()) + "'");
                 phase = Phase.HISTORY;
                 page = 0;
                 seenSigs.clear();            // lastSig bleibt: alte AH-Seite nicht als Historie lesen
@@ -283,7 +311,7 @@ public final class Scanner {
                 return;
             }
             int cap = job == Job.SNIPE && !full && Config.maxPages > 0 ? Config.maxPages : Config.marketPages;
-            if (page >= cap) { finish(); return; }
+            if (page >= cap) { finish("Seitenlimit " + cap); return; }
         } else {
             for (Slot s : top) {
                 ItemStack st = s.getItem();
@@ -292,15 +320,16 @@ public final class Scanner {
                 if (Market.observeSale(st)) newSales++;
             }
             AhSniper.log("Historie Seite " + page + " gelesen");
-            if (page >= Config.historyPages) { finish(); return; }
+            if (page >= Config.historyPages) { finish("Seitenlimit " + Config.historyPages); return; }
         }
-        int next = findNextButton(top);
-        if (next < 0) { finish(); return; }
-        scheduleClick(next);
+        if (nextBtn < 0) { finish("letzte Seite (kein Weiter-Button)"); return; }
+        scheduleClick(nextBtn);
     }
 
     private static void scheduleClick(int slot) {
         pendingSlot = slot;
+        clickRetries = 0;
+        buttonWaits = 0;
         clickAt = AhSniper.ticks + (job == Job.SNIPE && !full ? 0 : (int) Math.round(Config.pageDelay * 20));
         state = State.WAIT_CLICK;
     }
@@ -338,12 +367,21 @@ public final class Scanner {
             if (Config.historyNameP().matcher(AhSniper.plain(st.getHoverName())).find() && Price.skp(Listing.loreLines(st)) == null)
                 return s.index;
         }
+        // Rückfall: unten links, zweiter Slot der letzten Reihe
+        if (top.size() >= 18) {
+            Slot s = top.get(top.size() - 9 + 1);
+            if (s.hasItem() && Price.skp(Listing.loreLines(s.getItem())) == null) return s.index;
+        }
         return -1;
     }
 
     // ------------------------------------------------------------------ Ende
 
-    private static void finish() {
+    private static void finish() { finish("fertig"); }
+
+    private static void finish(String reason) {
+        lastEndReason = reason;
+        AhSniper.log("Scan (" + job + ") beendet nach " + totalPages + " Seite(n): " + reason);
         lastDurationMs = System.currentTimeMillis() - startMs;
         closeContainer();
         List<Listing> items = new ArrayList<>(found);
@@ -426,7 +464,7 @@ public final class Scanner {
         if (fresh > 0) AhSniper.ding();
         AhSniper.log("Scan fertig: " + pages + " Seite(n), " + items.size() + " Angebote, " + hitCount + " Treffer");
         lastScanAt = now;
-        lastScanInfo = pages + " Seite(n) in " + String.format(java.util.Locale.GERMANY, "%.1f", lastDurationMs / 1000.0) + " s, " + hitCount + " Treffer";
+        lastScanInfo = pages + " Seite(n) in " + String.format(java.util.Locale.GERMANY, "%.1f", lastDurationMs / 1000.0) + " s, " + hitCount + " Treffer" + (lastEndReason.startsWith("letzte Seite") || lastEndReason.startsWith("Seite wiederholt") ? "" : " (Ende: " + lastEndReason + ")");
         if (wasManual) AhSniper.msg("§7Scan fertig: §f" + pages + "§7 Seite(n), §f" + items.size() + "§7 Angebote mit SKP, §f" + hitCount + "§7 Treffer.");
     }
 }
