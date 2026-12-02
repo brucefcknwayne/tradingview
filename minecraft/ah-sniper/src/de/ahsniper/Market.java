@@ -190,6 +190,13 @@ public final class Market {
 
         List<Sale> ss = new ArrayList<>();
         for (Sale s : sales.values()) if (match.test(s.item) && now - s.time <= SALE_WINDOW) ss.add(s);
+        if (ss.size() >= 3) {
+            // Ausreißer (z. B. für 1$ "verkauft") raus: nur Verkäufe zwischen 1/10 und 10x des Medians zählen
+            List<Double> pp = new ArrayList<>();
+            for (Sale x : ss) pp.add(x.perPiece);
+            double med = median(pp);
+            ss.removeIf(x -> x.perPiece < med / 10 || x.perPiece > med * 10);
+        }
         if (!ss.isEmpty()) {
             double sum = 0, mn = Double.MAX_VALUE, mx = 0;
             for (Sale s : ss) { sum += s.perPiece; mn = Math.min(mn, s.perPiece); mx = Math.max(mx, s.perPiece); }
@@ -237,6 +244,7 @@ public final class Market {
                         long last = Long.parseLong(p[4]);
                         if (now - last <= OFFER_KEEP) offers.put(p[1], new Offer(p[1], p[2], Double.parseDouble(p[3]), last));
                     } else if (p[0].equals("S") && p.length >= 6) {
+                        if (p[1].toLowerCase(Locale.ROOT).contains("nicht verkauft")) continue;   // alter Fehler: Datum als Preis
                         long time = Long.parseLong(p[5]);
                         if (now - time <= SALE_KEEP) sales.put(p[1], new Sale(p[1], p[2], Double.parseDouble(p[3]), Integer.parseInt(p[4]), time));
                     }

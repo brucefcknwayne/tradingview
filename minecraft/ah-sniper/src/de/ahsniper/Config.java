@@ -24,11 +24,11 @@ public final class Config {
     /** Erkennt das AH-Fenster am Titel. */
     public static String title = "(?i)(auktion|auction)";
     /** Findet den Sofortkaufpreis im Lore. Gruppe 1 = Zahl. Der Auktions-/Gebotspreis wird ignoriert. */
-    public static String skp = "(?i)(?:sofort[\\s-]*kauf\\w*|skp|buy[\\s-]*now|bin)\\D{0,30}?(\\d[\\d.,]*(?:\\s*(?:mrd|mio|tsd|k|m)(?![a-z]))?)";
+    public static String skp = "(?i)sofort[\\s-]*kauf\\w*\\s*:?\\D{0,15}?(\\d[\\d.,]*(?:\\s*(?:mrd|mio|tsd|k|m)(?![a-z]))?)";
     /** Slot-Nummer des "Nächste Seite"-Buttons, -1 = automatisch über den Namen suchen. */
     public static int nextSlot = -1;
     /** Name des "Nächste Seite"-Buttons (für die automatische Suche). */
-    public static String nextName = "(?i)(n(ä|ae)chste|next|weiter|vorw(ä|ae)rts|→|»)";
+    public static String nextName = "(?i)(n(?:ä|ae)chste\\s+seite|next\\s+page)";
     /** Maximal so viele Seiten pro Scan. */
     public static int maxPages = 0;
     /** Shift+Klick im AH öffnet das Sniper-Fenster. */
@@ -44,7 +44,7 @@ public final class Config {
     /** Slot des Historie-Buttons, -1 = automatisch über den Namen. */
     public static int historySlot = -1;
     /** Verkaufspreis in der Historie, Gruppe 1 = Zahl (Fallback: skp-Muster). */
-    public static String sold = "(?i)(?:verkauft\\w*(?:\\s*(?:f(?:ü|ue)r|zu|um))?|bezahlt|endpreis|kaufpreis)\\D{0,30}?(\\d[\\d.,]*(?:\\s*(?:mrd|mio|tsd|k|m)(?![a-z]))?)";
+    public static String sold = "(?i)verkauft\\s+f(?:ü|ue)r\\s*:?\\D{0,15}?(\\d[\\d.,]*(?:\\s*(?:mrd|mio|tsd|k|m)(?![a-z]))?)";
     /** Max. Seiten für /sniper historie bzw. /sniper markt. */
     public static int historyPages = 500;
     public static int marketPages = 500;
@@ -67,7 +67,7 @@ public final class Config {
     private static Path file() { return AhSniper.dir.resolve("config.txt"); }
 
     /** Version der Standardwerte – ältere Config-Dateien bekommen einmalig die neuen Standards. */
-    private static final int VERSION = 4;
+    private static final int VERSION = 5;
 
     public static void load() {
         int fileVersion = 0;
@@ -90,6 +90,12 @@ public final class Config {
         if (fileVersion < 3) { pageDelay = 0.0; historyPages = 500; marketPages = 500; fullScanMinutes = 10; }
         // AH ist nach Ablaufzeit sortiert -> neue Angebote können auf jeder Seite stehen: immer alle Seiten, ruhigerer Takt
         if (fileVersion < 4) { maxPages = 0; if (interval < 60) interval = 60; }
+        // GrieferGames-Layout aus dem Dump: "Nächste Seite" unten rechts, "Sofortkauf:", Historie "Verkauft für:"
+        if (fileVersion < 5) {
+            skp = "(?i)sofort[\\s-]*kauf\\w*\\s*:?\\D{0,15}?(\\d[\\d.,]*(?:\\s*(?:mrd|mio|tsd|k|m)(?![a-z]))?)";
+            nextName = "(?i)(n(?:ä|ae)chste\\s+seite|next\\s+page)";
+            sold = "(?i)verkauft\\s+f(?:ü|ue)r\\s*:?\\D{0,15}?(\\d[\\d.,]*(?:\\s*(?:mrd|mio|tsd|k|m)(?![a-z]))?)";
+        }
         compile();
         save();
     }

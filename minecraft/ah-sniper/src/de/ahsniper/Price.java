@@ -11,11 +11,14 @@ public final class Price {
     /** @return SKP oder null, wenn das Item keinen Sofortkaufpreis hat (z. B. reine Auktion, Glasscheibe, Button). */
     public static Double skp(List<String> loreLines) { return find(Config.skpP(), loreLines); }
 
-    /** Verkaufspreis eines Eintrags aus der Auktionshistorie (erst "verkauft für …", sonst SKP-Muster). */
+    /** Verkaufspreis eines Eintrags aus der Auktionshistorie ("Verkauft für: 9.500.000$"), null bei "nicht verkauft". */
     public static Double sold(List<String> loreLines) {
-        Double v = find(Config.soldP(), loreLines);
-        return v != null ? v : skp(loreLines);
+        if (loreLines == null) return null;
+        for (String l : loreLines) if (NOT_SOLD.matcher(l).find()) return null;   // "Das Item wurde nicht verkauft."
+        return find(Config.soldP(), loreLines);
     }
+
+    private static final java.util.regex.Pattern NOT_SOLD = java.util.regex.Pattern.compile("(?i)nicht\\s+verkauft");
 
     /** Erste Zahl hinter dem Muster (Gruppe 1). Zeilen werden verbunden, damit auch "Label:" + Zahl in der nächsten Zeile klappt. */
     public static Double find(java.util.regex.Pattern pattern, List<String> loreLines) {

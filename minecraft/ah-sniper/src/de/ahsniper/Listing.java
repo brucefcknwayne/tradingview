@@ -36,7 +36,7 @@ public final class Listing {
         this.slot = slot;
         this.count = st.getCount();
         this.id = AhSniper.itemId(st);
-        this.name = AhSniper.plain(st.getHoverName());
+        this.name = AhSniper.plain(st.getHoverName()).trim();
         this.lore = loreLines(st);
         this.price = Price.skp(lore);
         this.signer = signer(lore);
@@ -45,7 +45,8 @@ public final class Listing {
     }
 
     public static String itemKey(String id, String name, String signer) {
-        return id + "|" + name + (signer != null ? "|sig:" + signer : "");
+        // "|" im Item-Namen (z. B. "| ALU-SICHERUNG") würde die Trennung im Schlüssel stören
+        return id + "|" + name.replace('|', '¦').trim() + (signer != null ? "|sig:" + signer : "");
     }
 
     public static String itemKey(ItemStack st) {

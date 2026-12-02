@@ -346,7 +346,8 @@ public final class Scanner {
             for (Slot s : top) if (s.index == Config.nextSlot && s.hasItem()) return s.index;
             return -1;
         }
-        for (Slot s : top) {
+        // Nur in der untersten Reihe (Navigationsleiste) suchen – nie ein Auktions-Item anklicken
+        for (Slot s : lastRow(top)) {
             if (!s.hasItem()) continue;
             ItemStack st = s.getItem();
             String name = AhSniper.plain(st.getHoverName());
@@ -355,13 +356,19 @@ public final class Scanner {
         return -1;
     }
 
+    /** Unterste Reihe des Containers (Buttons). */
+    public static List<Slot> lastRow(List<Slot> top) {
+        if (top.size() < 9) return top;
+        return top.subList(top.size() - 9, top.size());
+    }
+
     /** @return Slot-Index des Historie-Buttons oder -1. */
     public static int findHistoryButton(List<Slot> top) {
         if (Config.historySlot >= 0) {
             for (Slot s : top) if (s.index == Config.historySlot && s.hasItem()) return s.index;
             return -1;
         }
-        for (Slot s : top) {
+        for (Slot s : lastRow(top)) {
             if (!s.hasItem()) continue;
             ItemStack st = s.getItem();
             if (Config.historyNameP().matcher(AhSniper.plain(st.getHoverName())).find() && Price.skp(Listing.loreLines(st)) == null)
