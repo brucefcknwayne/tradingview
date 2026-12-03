@@ -1,0 +1,31 @@
+OP Tempel Gerade 3.3 – Änderungen gegenüber 3.0
+Autor: L0L2
+
+Nur das Lager im 1. Stock (X 81378–81408, Z 31547–31577, Y 70–77 im Schema).
+Das alte Lager (X 81443 / Z 31571) ist unverändert. Sonst wurde nichts verändert.
+
+Wände (Ring an den Fenstern, 8 hoch)
+- 52 Spalten mit je Beschriftung + Kiste, sortiert nach Themen (siehe Lager_Vorschau_Belegung.txt)
+- Pro Spalte nur eine Art Beschriftung: Musterblock ODER Bilderrahmen ODER Schild
+- Hinter jedem Bilderrahmen und jedem Schild steht ein Quarzblock
+- Keine leeren Lücken mehr: freie Plätze = Quarzblock + Kiste (Reserve)
+- NEU in 3.3: freie Plätze immer OBEN, beschriftete Plätze von unten aufgefüllt
+- Schilder (Grasblock, Myzel, Weizen, Samen, Fische) zusammen in einer Spalte
+- Einzelstücke (Werkstätten, Eimer usw.) in eigenen Spalten, nicht mehr allein zwischen anderen
+- Podsol, Schneeblock, Packeis jetzt als echte Blöcke statt Schilder
+- Quarzsäulen in den 8 Ecken und in den 4 Wandmitten
+
+Mitte
+- Kleine Insel 7×7 aus Quarz mit 8 leeren Doppelkisten (je 2 pro Seite)
+- Quarzstufe statt Smooth-Stufe (1.8-tauglich)
+- Tageslichtsensor in die Inselmitte versetzt
+
+Zahlen
+- 150 Bilderrahmen, je Chunk max. 30 (Regel: max. 32)
+  5086/1971: 30 | 5086/1972: 16 | 5086/1973: 30 | 5087/1971: 20 | 5087/1972: 30 | 5087/1973: 24
+- 8 Schilder mit Text
+- 432 Kisten (416 an den Wänden, 16 in der Mitte), alle leer
+
+Hinweise
+- Falls der Printer keine Rahmen setzt: Rahmen von Hand aufhängen (Items stehen in der Belegung).
+- Die 32er-Grenze gilt nur, wenn in diesen Chunks sonst keine Rahmen hängen.
