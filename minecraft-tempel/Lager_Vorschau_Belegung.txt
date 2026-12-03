@@ -1,64 +1,63 @@
-Lager 1. Etage – Belegung (Vorschau)
-Jede Spalte = Musterblock/Bilderrahmen/Schild + Kiste daneben, von oben nach unten (8 hoch).
-Spalten von links nach rechts, so wie du im Raum vor der Wand stehst (inkl. Eck-Nischen).
+Lager 1. Etage – Belegung (Vorschau 2)
+Jede Spalte = 8 Kisten übereinander, daneben nur EINE Art Beschriftung (Musterblöcke ODER Bilderrahmen ODER Schilder).
+Reihenfolge im Uhrzeigersinn, startend an der Nordwand links (Nordwest-Ecke). „Reserve“ = Quarzblock + Kiste ohne Beschriftung, immer unten.
+Max. 30 Bilderrahmen pro Chunk (Regel: 32).
 
-NORDWAND – Wolle, Teppich, Terrakotta, Glas, Glasscheiben
-  Spalte  1: white_wool (Block), light_gray_wool (Block), gray_wool (Block), black_wool (Block), brown_wool (Block), red_wool (Block), orange_wool (Block), yellow_wool (Block)
-  Spalte  2: lime_wool (Block), green_wool (Block), cyan_wool (Block), light_blue_wool (Block), blue_wool (Block), purple_wool (Block), magenta_wool (Block), pink_wool (Block)
-  Spalte  3: white_carpet (Block), light_gray_carpet (Block), gray_carpet (Block), black_carpet (Block), brown_carpet (Block), red_carpet (Block), orange_carpet (Block), yellow_carpet (Block)
-  Spalte  4: lime_carpet (Block), green_carpet (Block), cyan_carpet (Block), light_blue_carpet (Block), blue_carpet (Block), purple_carpet (Block), magenta_carpet (Block), pink_carpet (Block)
-  Spalte  5: white_terracotta (Block), light_gray_terracotta (Block), gray_terracotta (Block), black_terracotta (Block), brown_terracotta (Block), red_terracotta (Block), orange_terracotta (Block), yellow_terracotta (Block)
-  Spalte  6: lime_terracotta (Block), green_terracotta (Block), cyan_terracotta (Block), light_blue_terracotta (Block), blue_terracotta (Block), purple_terracotta (Block), magenta_terracotta (Block), pink_terracotta (Block)
-  Spalte  7: terracotta (Block), glass (Block), glass_pane (Block)
-  Spalte  8: white_stained_glass (Block), light_gray_stained_glass (Block), gray_stained_glass (Block), black_stained_glass (Block), brown_stained_glass (Block), red_stained_glass (Block), orange_stained_glass (Block), yellow_stained_glass (Block)
-  Spalte  9: lime_stained_glass (Block), green_stained_glass (Block), cyan_stained_glass (Block), light_blue_stained_glass (Block), blue_stained_glass (Block), purple_stained_glass (Block), magenta_stained_glass (Block), pink_stained_glass (Block)
-  Spalte 10: white_stained_glass_pane (Block), light_gray_stained_glass_pane (Block), gray_stained_glass_pane (Block), black_stained_glass_pane (Block), brown_stained_glass_pane (Block), red_stained_glass_pane (Block), orange_stained_glass_pane (Block), yellow_stained_glass_pane (Block)
-  Spalte 11: lime_stained_glass_pane (Block), green_stained_glass_pane (Block), cyan_stained_glass_pane (Block), light_blue_stained_glass_pane (Block), blue_stained_glass_pane (Block), purple_stained_glass_pane (Block), magenta_stained_glass_pane (Block), pink_stained_glass_pane (Block)
+--- Nordwand ---
+Obst & Gemuese         [Bilderrahmen] apple, golden_apple, enchanted_golden_apple, carrot, golden_carrot, potato, baked_potato, melon_slice
+Fleisch                [Bilderrahmen] beef, cooked_beef, porkchop, cooked_porkchop, chicken, cooked_chicken, mutton, cooked_mutton
+Fisch & Hase           [Bilderrahmen] cod, cooked_cod, salmon, cooked_salmon, rabbit, cooked_rabbit  (+2 Reserve)
+Kueche                 [Bilderrahmen] bread, mushroom_stew, sugar, egg, bowl, glass_bottle, experience_bottle, milk_bucket
+Schilder               [Schilder] Grasblock, Myzel, Weizen, Weizenkörner, Kürbiskerne, Melonenkerne, Kugelfisch, Tropenfisch
+Farm-Bloecke           [Musterblöcke] hay_block, melon, carved_pumpkin, jack_o_lantern, brown_mushroom_block, red_mushroom_block  (+2 Reserve)
+Mobdrops 1             [Bilderrahmen] bone, string, spider_eye, rotten_flesh, gunpowder, feather, leather, slime_ball
+Mobdrops 2             [Bilderrahmen] rabbit_hide, rabbit_foot, ender_pearl, ender_eye  (+4 Reserve)
+Nether & Ozean Items   [Bilderrahmen] nether_brick, glowstone_dust, blaze_rod, blaze_powder, ghast_tear, magma_cream, prismarine_shard, prismarine_crystals
+Nether                 [Musterblöcke] netherrack, soul_sand, nether_bricks, nether_brick_slab, nether_brick_stairs, nether_brick_fence, glowstone  (+1 Reserve)
+Ozean                  [Musterblöcke] prismarine, prismarine_bricks, dark_prismarine, sea_lantern  (+4 Reserve)
+Natur                  [Musterblöcke] dirt, coarse_dirt, podzol, snow_block, packed_ice, cobweb  (+2 Reserve)
+Holz Eiche             [Musterblöcke] oak_log, oak_planks, oak_slab, oak_stairs, oak_fence, oak_leaves  (+2 Reserve)
+--- Ostwand ---
+Holz Fichte            [Musterblöcke] spruce_log, spruce_planks, spruce_slab, spruce_stairs, spruce_fence, spruce_leaves  (+2 Reserve)
+Holz Birke             [Musterblöcke] birch_log, birch_planks, birch_slab, birch_stairs, birch_fence, birch_leaves  (+2 Reserve)
+Holz Tropen            [Musterblöcke] jungle_log, jungle_planks, jungle_slab, jungle_stairs, jungle_fence, jungle_leaves  (+2 Reserve)
+Holz Akazie            [Musterblöcke] acacia_log, acacia_planks, acacia_slab, acacia_stairs, acacia_fence, acacia_leaves  (+2 Reserve)
+Holz Schwarzeiche      [Musterblöcke] dark_oak_log, dark_oak_planks, dark_oak_slab, dark_oak_stairs, dark_oak_fence, dark_oak_leaves  (+2 Reserve)
+Setzlinge & Pilze      [Bilderrahmen] oak_sapling, spruce_sapling, birch_sapling, jungle_sapling, acacia_sapling, dark_oak_sapling, brown_mushroom, red_mushroom
+Blumen 1               [Bilderrahmen] dandelion, poppy, blue_orchid, allium, azure_bluet, red_tulip, orange_tulip, white_tulip
+Blumen 2               [Bilderrahmen] pink_tulip, oxeye_daisy, sunflower, lilac, rose_bush, peony, short_grass, fern
+Pflanzen               [Bilderrahmen] dead_bush, vine, lily_pad, cactus, sugar_cane, nether_wart  (+2 Reserve)
+Werkstaetten           [Musterblöcke] crafting_table, furnace, anvil, brewing_stand, cauldron, bookshelf, jukebox, note_block
+Redstone-Bloecke       [Musterblöcke] piston, sticky_piston, dispenser, dropper, hopper, redstone_lamp, tnt, slime_block
+Redstone 1             [Bilderrahmen] redstone_torch, repeater, comparator, lever, stone_button, oak_button, tripwire_hook, daylight_detector
+Redstone 2             [Bilderrahmen] stone_pressure_plate, oak_pressure_plate, light_weighted_pressure_plate, heavy_weighted_pressure_plate, iron_door, iron_trapdoor, chest, trapped_chest
+--- Südwand ---
+Schienen & Loren       [Bilderrahmen] rail, powered_rail, detector_rail, activator_rail, minecart, chest_minecart, hopper_minecart, tnt_minecart
+Stein 1                [Musterblöcke] stone, cobblestone, mossy_cobblestone, cobblestone_wall, stone_bricks, mossy_stone_bricks, cracked_stone_bricks, chiseled_stone_bricks
+Stein 2                [Musterblöcke] smooth_stone_slab, cobblestone_slab, cobblestone_stairs, stone_brick_slab, stone_brick_stairs, bricks, brick_slab, brick_stairs
+Stein 3                [Musterblöcke] granite, polished_granite, diorite, polished_diorite, andesite, polished_andesite, gravel, obsidian
+Sandstein              [Musterblöcke] sand, sandstone, chiseled_sandstone, cut_sandstone, sandstone_slab, sandstone_stairs  (+2 Reserve)
+Rotsandstein           [Musterblöcke] red_sand, red_sandstone, chiseled_red_sandstone, cut_red_sandstone, red_sandstone_slab, red_sandstone_stairs  (+2 Reserve)
+Erze                   [Musterblöcke] coal_ore, iron_ore, gold_ore, diamond_ore, emerald_ore, lapis_ore, redstone_ore  (+1 Reserve)
+Mineralbloecke         [Musterblöcke] coal_block, iron_block, gold_block, diamond_block, emerald_block, lapis_block, redstone_block  (+1 Reserve)
+Rohstoffe              [Bilderrahmen] coal, charcoal, iron_ingot, gold_ingot, diamond, emerald, redstone, quartz
+Bau-Items              [Bilderrahmen] flint, clay_ball, brick, stick, snowball, ice, paper, book
+Werkzeug               [Bilderrahmen] bow, arrow, fishing_rod, shears, flint_and_steel, lead, map, item_frame
+Sonstiges              [Bilderrahmen] bucket, water_bucket, lava_bucket, oak_boat, furnace_minecart, oak_sign  (+2 Reserve)
+Wolle 1                [Musterblöcke] white_wool, light_gray_wool, gray_wool, black_wool, brown_wool, red_wool, orange_wool, yellow_wool
+--- Westwand ---
+Wolle 2                [Musterblöcke] lime_wool, green_wool, cyan_wool, light_blue_wool, blue_wool, purple_wool, magenta_wool, pink_wool
+Teppich 1              [Musterblöcke] white_carpet, light_gray_carpet, gray_carpet, black_carpet, brown_carpet, red_carpet, orange_carpet, yellow_carpet
+Teppich 2              [Musterblöcke] lime_carpet, green_carpet, cyan_carpet, light_blue_carpet, blue_carpet, purple_carpet, magenta_carpet, pink_carpet
+Terrakotta 1           [Musterblöcke] white_terracotta, light_gray_terracotta, gray_terracotta, black_terracotta, brown_terracotta, red_terracotta, orange_terracotta, yellow_terracotta
+Terrakotta 2           [Musterblöcke] lime_terracotta, green_terracotta, cyan_terracotta, light_blue_terracotta, blue_terracotta, purple_terracotta, magenta_terracotta, pink_terracotta
+Ton & Glas             [Musterblöcke] terracotta, glass, glass_pane  (+5 Reserve)
+Glas 1                 [Musterblöcke] white_stained_glass, light_gray_stained_glass, gray_stained_glass, black_stained_glass, brown_stained_glass, red_stained_glass, orange_stained_glass, yellow_stained_glass
+Glas 2                 [Musterblöcke] lime_stained_glass, green_stained_glass, cyan_stained_glass, light_blue_stained_glass, blue_stained_glass, purple_stained_glass, magenta_stained_glass, pink_stained_glass
+Glasscheiben 1         [Musterblöcke] white_stained_glass_pane, light_gray_stained_glass_pane, gray_stained_glass_pane, black_stained_glass_pane, brown_stained_glass_pane, red_stained_glass_pane, orange_stained_glass_pane, yellow_stained_glass_pane
+Glasscheiben 2         [Musterblöcke] lime_stained_glass_pane, green_stained_glass_pane, cyan_stained_glass_pane, light_blue_stained_glass_pane, blue_stained_glass_pane, purple_stained_glass_pane, magenta_stained_glass_pane, pink_stained_glass_pane
+Farbstoffe 1           [Bilderrahmen] bone_meal, light_gray_dye, gray_dye, ink_sac, cocoa_beans, red_dye, orange_dye, yellow_dye
+Farbstoffe 2           [Bilderrahmen] lime_dye, green_dye, cyan_dye, light_blue_dye, lapis_lazuli, purple_dye, magenta_dye, pink_dye
+Reserve                [nur Reserve-Kisten] 
 
-OSTWAND – Holz (Eiche, Fichte, Birke, Tropen, Akazie, Schwarzeiche), Stein & Bau, Natur
-  Spalte  1: oak_log (Block), oak_planks (Block), oak_slab (Block), oak_stairs (Block), oak_fence (Block), oak_leaves (Block), oak_sapling (Rahmen)
-  Spalte  2: spruce_log (Block), spruce_planks (Block), spruce_slab (Block), spruce_stairs (Block), spruce_fence (Block), spruce_leaves (Block), spruce_sapling (Rahmen)
-  Spalte  3: birch_log (Block), birch_planks (Block), birch_slab (Block), birch_stairs (Block), birch_fence (Block), birch_leaves (Block), birch_sapling (Rahmen)
-  Spalte  4: jungle_log (Block), jungle_planks (Block), jungle_slab (Block), jungle_stairs (Block), jungle_fence (Block), jungle_leaves (Block), jungle_sapling (Rahmen)
-  Spalte  5: acacia_log (Block), acacia_planks (Block), acacia_slab (Block), acacia_stairs (Block), acacia_fence (Block), acacia_leaves (Block), acacia_sapling (Rahmen)
-  Spalte  6: dark_oak_log (Block), dark_oak_planks (Block), dark_oak_slab (Block), dark_oak_stairs (Block), dark_oak_fence (Block), dark_oak_leaves (Block), dark_oak_sapling (Rahmen)
-  Spalte  7: bookshelf (Block), crafting_table (Block), furnace (Block), stick (Rahmen), oak_sign (Rahmen), oak_boat (Rahmen)
-  Spalte  8: stone (Block), smooth_stone_slab (Block), cobblestone (Block), cobblestone_slab (Block), cobblestone_stairs (Block), cobblestone_wall (Block), mossy_cobblestone (Block), stone_bricks (Block)
-  Spalte  9: stone_brick_slab (Block), stone_brick_stairs (Block), mossy_stone_bricks (Block), cracked_stone_bricks (Block), chiseled_stone_bricks (Block), andesite (Block), polished_andesite (Block), diorite (Block)
-  Spalte 10: polished_diorite (Block), granite (Block), polished_granite (Block), bricks (Block), brick_slab (Block), brick_stairs (Block), brick (Rahmen), clay_ball (Rahmen)
-  Spalte 11: sand (Block), sandstone (Block), cut_sandstone (Block), chiseled_sandstone (Block), sandstone_slab (Block), sandstone_stairs (Block), red_sand (Block), red_sandstone (Block)
-  Spalte 12: cut_red_sandstone (Block), chiseled_red_sandstone (Block), red_sandstone_slab (Block), red_sandstone_stairs (Block), gravel (Block), flint (Rahmen), dirt (Block), coarse_dirt (Block)
-  Spalte 13: Grasblock (Schild), Podsol (Schild), Myzel (Schild), Schneeblock (Schild), snowball (Rahmen), ice (Rahmen), Packeis (Schild), obsidian (Block)
-  Spalte 14: glass_bottle (Rahmen)
-
-SÜDWAND – Erze & Mineralien, Redstone & Technik, Schienen & Loren, Nether, Ozean
-  Spalte  1: coal_ore (Block), coal (Rahmen), charcoal (Rahmen), coal_block (Block), iron_ore (Block), iron_ingot (Rahmen), iron_block (Block), gold_ore (Block)
-  Spalte  2: gold_ingot (Rahmen), gold_block (Block), diamond_ore (Block), diamond (Rahmen), diamond_block (Block), emerald_ore (Block), emerald (Rahmen), emerald_block (Block)
-  Spalte  3: lapis_ore (Block), lapis_lazuli (Rahmen), lapis_block (Block), redstone_ore (Block), redstone (Rahmen), redstone_block (Block), quartz (Rahmen)
-  Spalte  4: redstone_torch (Rahmen), repeater (Rahmen), comparator (Rahmen), lever (Rahmen), stone_button (Rahmen), oak_button (Rahmen), stone_pressure_plate (Rahmen), oak_pressure_plate (Rahmen)
-  Spalte  5: light_weighted_pressure_plate (Rahmen), heavy_weighted_pressure_plate (Rahmen), tripwire_hook (Rahmen), daylight_detector (Rahmen), redstone_lamp (Block), note_block (Block), jukebox (Block), piston (Block)
-  Spalte  6: sticky_piston (Block), slime_block (Block), dispenser (Block), dropper (Block), hopper (Block), tnt (Block), iron_door (Rahmen), iron_trapdoor (Rahmen)
-  Spalte  7: chest (Rahmen), trapped_chest (Rahmen)
-  Spalte  8: rail (Rahmen), powered_rail (Rahmen), detector_rail (Rahmen), activator_rail (Rahmen), minecart (Rahmen), chest_minecart (Rahmen), hopper_minecart (Rahmen), furnace_minecart (Rahmen)
-  Spalte  9: tnt_minecart (Rahmen)
-  Spalte 10: netherrack (Block), soul_sand (Block), nether_bricks (Block), nether_brick_slab (Block), nether_brick_stairs (Block), nether_brick_fence (Block), nether_brick (Rahmen), nether_wart (Rahmen)
-  Spalte 11: glowstone (Block), glowstone_dust (Rahmen), blaze_rod (Rahmen), blaze_powder (Rahmen), ghast_tear (Rahmen), magma_cream (Rahmen), ender_pearl (Rahmen), ender_eye (Rahmen)
-  Spalte 12: prismarine (Block), prismarine_bricks (Block), dark_prismarine (Block), prismarine_shard (Rahmen), prismarine_crystals (Rahmen), sea_lantern (Block)
-
-WESTWAND – Essen, Farm, Blumen, Farbstoffe, Mobdrops, Werkzeug & Sonstiges
-  Spalte  1: apple (Rahmen), golden_apple (Rahmen), enchanted_golden_apple (Rahmen), bread (Rahmen), Weizen (Schild), Weizenkörner (Schild), hay_block (Block), carrot (Rahmen)
-  Spalte  2: golden_carrot (Rahmen), potato (Rahmen), baked_potato (Rahmen), melon (Block), melon_slice (Rahmen), Melonenkerne (Schild), carved_pumpkin (Block), jack_o_lantern (Block)
-  Spalte  3: Kürbiskerne (Schild), sugar_cane (Rahmen), sugar (Rahmen), cactus (Rahmen), cocoa_beans (Rahmen), brown_mushroom (Rahmen), red_mushroom (Rahmen), brown_mushroom_block (Block)
-  Spalte  4: red_mushroom_block (Block), mushroom_stew (Rahmen), bowl (Rahmen), beef (Rahmen), cooked_beef (Rahmen), porkchop (Rahmen), cooked_porkchop (Rahmen), chicken (Rahmen)
-  Spalte  5: cooked_chicken (Rahmen), mutton (Rahmen), cooked_mutton (Rahmen), rabbit (Rahmen), cooked_rabbit (Rahmen), cod (Rahmen), cooked_cod (Rahmen), salmon (Rahmen)
-  Spalte  6: cooked_salmon (Rahmen), Kugelfisch (Schild), Tropenfisch (Schild), egg (Rahmen), milk_bucket (Rahmen), dandelion (Rahmen), poppy (Rahmen), blue_orchid (Rahmen)
-  Spalte  7: allium (Rahmen), azure_bluet (Rahmen), red_tulip (Rahmen), orange_tulip (Rahmen), white_tulip (Rahmen), pink_tulip (Rahmen), oxeye_daisy (Rahmen), sunflower (Rahmen)
-  Spalte  8: lilac (Rahmen), rose_bush (Rahmen), peony (Rahmen), short_grass (Rahmen), fern (Rahmen), dead_bush (Rahmen), vine (Rahmen), lily_pad (Rahmen)
-  Spalte  9: light_gray_dye (Rahmen), gray_dye (Rahmen), red_dye (Rahmen), orange_dye (Rahmen), yellow_dye (Rahmen), lime_dye (Rahmen), green_dye (Rahmen), cyan_dye (Rahmen)
-  Spalte 10: light_blue_dye (Rahmen), purple_dye (Rahmen), magenta_dye (Rahmen), pink_dye (Rahmen), ink_sac (Rahmen), bone_meal (Rahmen), bone (Rahmen), string (Rahmen)
-  Spalte 11: cobweb (Block), spider_eye (Rahmen), rotten_flesh (Rahmen), gunpowder (Rahmen), feather (Rahmen), leather (Rahmen), rabbit_hide (Rahmen), rabbit_foot (Rahmen)
-  Spalte 12: slime_ball (Rahmen), arrow (Rahmen), bow (Rahmen), fishing_rod (Rahmen), shears (Rahmen), flint_and_steel (Rahmen), lead (Rahmen), bucket (Rahmen)
-  Spalte 13: water_bucket (Rahmen), lava_bucket (Rahmen), map (Rahmen), paper (Rahmen), book (Rahmen), experience_bottle (Rahmen), item_frame (Rahmen), anvil (Block)
-  Spalte 14: brewing_stand (Block), cauldron (Block)
-
-MITTE – Insel aus Quarz mit 8 Doppelkisten (leer), Tageslichtsensor oben mittig.
+MITTE – Quarz-Insel 7×7 mit 8 Doppelkisten (leer), Quarzstufe oben, Tageslichtsensor mittig.
