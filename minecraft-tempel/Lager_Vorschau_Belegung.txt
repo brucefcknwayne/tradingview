@@ -1,6 +1,6 @@
-Lager 1. Etage – Belegung (Vorschau 2)
+Lager 1. Etage – Belegung (Vorschau 3)
 Jede Spalte = 8 Kisten übereinander, daneben nur EINE Art Beschriftung (Musterblöcke ODER Bilderrahmen ODER Schilder).
-Reihenfolge im Uhrzeigersinn, startend an der Nordwand links (Nordwest-Ecke). „Reserve“ = Quarzblock + Kiste ohne Beschriftung, immer unten.
+Reihenfolge im Uhrzeigersinn, startend an der Nordwand links (Nordwest-Ecke). „Reserve“ = Quarzblock + Kiste ohne Beschriftung, immer OBEN (Beschriftungen von unten aufgefüllt).
 Max. 30 Bilderrahmen pro Chunk (Regel: 32).
 
 --- Nordwand ---
