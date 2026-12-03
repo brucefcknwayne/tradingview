@@ -1,0 +1,28 @@
+OP Tempel Gerade 3.1 – Änderungen (Basis: deine Datei 3.0)
+
+Nur Lager in der 1. Etage (Raum X 81378–81408, Z 31547–31577). Sonst nichts verändert.
+
+Wände (direkt an den Fenstern, 1 Block tief, 8 hoch):
+- Kiste und Musterblock/Bilderrahmen/Schild im Wechsel, wie im alten Lager
+- 366 Sorten aus dem alten Lager, jede Sorte genau 1 Kiste, keine Extrakisten
+- Nord: Wolle, Teppich, Terrakotta, Glas, Glasscheiben (jede Reihe gleiche Farbe)
+- Ost: 6 Holzarten (je 1 Spalte), Bauholz-Sachen, Stein & Bau, Natur (Gras, Podsol, Myzel, Schnee, Eis)
+- Süd: Erze & Mineralien, Redstone & Technik, Schienen & Loren, Nether, Ozean
+- West: Essen, Farm, Blumen, Farbstoffe, Mobdrops, Werkzeug & Sonstiges
+- Quarzsäulen in den 8 Raumecken und mittig an jeder Wand
+- Die oberste Fensterreihe bleibt frei, die Wände sind komplett zu (kein Ausgang durch die Fenster)
+
+Mitte:
+- Quarz-Insel 7×7 mit 8 Doppelkisten (leer), oben eine glatte Quarzplatte
+- Der Tageslichtsensor steht jetzt oben mittig auf der Insel
+
+Bilderrahmen und Schilder:
+- 150 Bilderrahmen mit Item und 11 Schilder mit Text sind in der Datei (Inhalt wie im alten Lager)
+- Der Printer setzt Bilderrahmen meist nicht – Litematica zeigt sie dir aber als Vorlage an
+
+Geprüft:
+- 1037 Blöcke geändert, alle im Raum (y70–77)
+- Kein Bilderrahmen, Schild oder Kistenblock ohne Tile-Eintrag
+- Keine Einzelkisten, die sich ungewollt zu Doppelkisten verbinden
+- Position, Größe und Autor (L0L2) unverändert
+- Hinweis: Die alten 10 Bilderrahmen an der Blumenwand fehlten schon in 3.0, sie sind auch in 3.1 nicht drin

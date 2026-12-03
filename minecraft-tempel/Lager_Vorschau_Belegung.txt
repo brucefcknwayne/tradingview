@@ -61,4 +61,4 @@ WESTWAND – Essen, Farm, Blumen, Farbstoffe, Mobdrops, Werkzeug & Sonstiges
   Spalte 13: water_bucket (Rahmen), lava_bucket (Rahmen), map (Rahmen), paper (Rahmen), book (Rahmen), experience_bottle (Rahmen), item_frame (Rahmen), anvil (Block)
   Spalte 14: brewing_stand (Block), cauldron (Block)
 
-MITTE – Insel aus Quarz mit 12 Doppelkisten (leer), Tageslichtsensor oben mittig.
+MITTE – Insel aus Quarz mit 8 Doppelkisten (leer), Tageslichtsensor oben mittig.
