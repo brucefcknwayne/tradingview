@@ -1,4 +1,4 @@
-Lager 1. Etage – Belegung (Vorschau 3)
+Lager 1. Etage – Belegung (Version 3.4)
 Jede Spalte = 8 Kisten übereinander, daneben nur EINE Art Beschriftung (Musterblöcke ODER Bilderrahmen ODER Schilder).
 Reihenfolge im Uhrzeigersinn, startend an der Nordwand links (Nordwest-Ecke). „Reserve“ = Quarzblock + Kiste ohne Beschriftung, immer OBEN (Beschriftungen von unten aufgefüllt).
 Max. 30 Bilderrahmen pro Chunk (Regel: 32).
@@ -58,6 +58,6 @@ Glasscheiben 1         [Musterblöcke] white_stained_glass_pane, light_gray_stai
 Glasscheiben 2         [Musterblöcke] lime_stained_glass_pane, green_stained_glass_pane, cyan_stained_glass_pane, light_blue_stained_glass_pane, blue_stained_glass_pane, purple_stained_glass_pane, magenta_stained_glass_pane, pink_stained_glass_pane
 Farbstoffe 1           [Bilderrahmen] bone_meal, light_gray_dye, gray_dye, ink_sac, cocoa_beans, red_dye, orange_dye, yellow_dye
 Farbstoffe 2           [Bilderrahmen] lime_dye, green_dye, cyan_dye, light_blue_dye, lapis_lazuli, purple_dye, magenta_dye, pink_dye
-Reserve                [nur Reserve-Kisten] 
+Quarz                  [Musterblöcke] chiseled_quartz_block, quartz_pillar, quartz_slab, quartz_stairs, nether_quartz_ore  (+3 Reserve)
 
 MITTE – Quarz-Insel 7×7 mit 8 Doppelkisten (leer), Quarzstufe oben, Tageslichtsensor mittig.
